@@ -14,6 +14,7 @@ from framework.models.compression import detect_compression
 from framework.models.reversal_setup import check_for_reversal_setup_confirmation
 from framework.models.sweep_validation import validate_sweeps
 from framework.state.weekly_state import update_weekly_1h_structure
+from helpers.additional_windows import SPECIFIC_WINDOWS
 from helpers.date_time_helpers import to_ny_datetime
 from helpers.liquidity_levels import add_1am_ob_mitigation_levels, add_8am_ib_fvg_levels, add_8am_ob_mitigation_levels, add_ib_ce_key_level, add_post_8am_mitigation_levels, get_liquidity_values, refresh_liquidity, reset_liquidity, update_compression_range_levels
 from helpers.sessions import in_session
@@ -69,9 +70,12 @@ def detect_ping(
     dt = last_closed_candle_timestamp
     dt_current = current_30m_start
     
+    is_1h_candle_close = False
     is_4h_candle_close = False
     is_7h_candle_close = False
     is_daily_candle_close = False
+    if dt.minute == 30:
+        is_1h_candle_close = True
     if dt.hour in [21, 1, 5, 9, 13] and dt.minute == 30:
         is_4h_candle_close = True
     if dt.hour in [0, 7, 14] and dt.minute == 30:
@@ -151,6 +155,23 @@ def detect_ping(
             end=last_closed_candle_utc if dt.hour == 18 else current_30m_start_utc,
             n=3,
         )
+
+    # 1h candle
+    last_3_1h_nq=None
+    last_3_1h_es=None
+    if is_1h_candle_close:
+        last_3_1h_nq = candle_repo.get_last_n(
+            contract=runtime.nq_contract,
+            timeframe=60,
+            end=last_closed_candle_utc if dt.hour == 18 else current_30m_start_utc,
+            n=3,
+        )
+        last_3_1h_es = candle_repo.get_last_n(
+            contract=runtime.es_contract,
+            timeframe=60,
+            end=last_closed_candle_utc if dt.hour == 18 else current_30m_start_utc,
+            n=3,
+        )
         
     nq_candles_3m_for_auction = candle_repo.get_last_n(
         contract=runtime.nq_contract,
@@ -170,6 +191,7 @@ def detect_ping(
         auction_engine=runtime.nq_auction_engine,
         candle_30m=last_closed_nq,
         ltf_candles=nq_candles_3m_for_auction,
+        last_3_1h_candles=last_3_1h_nq,
         last_3_4h_candles=last_3_4h_nq,
         last_3_7h_candles=last_3_7h_nq,
         last_3_1d_candles=last_3_1d_nq,
@@ -178,6 +200,7 @@ def detect_ping(
         auction_engine=runtime.es_auction_engine,
         candle_30m=last_closed_es,
         ltf_candles=es_candles_3m_for_auction,
+        last_3_1h_candles=last_3_1h_es,
         last_3_4h_candles=last_3_4h_es,
         last_3_7h_candles=last_3_7h_es,
         last_3_1d_candles=last_3_1d_es,
@@ -255,8 +278,18 @@ def detect_ping(
     print("ES Last closed:", last_closed_es.timestamp, "| Open: ", last_closed_es.open, "| Low: ", last_closed_es.low, "| High: ", last_closed_es.high, "| Close: ", last_closed_es.close)
     # print("current 30m boundary at:", current_30m_start)
 
-    is_post_1AM_IB = in_session(current_30m_start, 2, 0, 8, 0)
-    is_post_8AM_IB = in_session(current_30m_start, 9, 0, 15, 0)
+    # is_post_1AM_IB = in_session(current_30m_start, 2, 0, 8, 0)
+
+    # is_post_8AM_IB = in_session(current_30m_start, 9, 0, 15, 0)
+    is_post_1AM_IB = in_session(  
+        current_30m_start,
+        SPECIFIC_WINDOWS["post_1AM_IB"],
+    )
+    
+    is_post_8AM_IB = in_session(
+        current_30m_start,
+        SPECIFIC_WINDOWS["post_8AM_IB"],
+    )
 
     # section to update context after the end of prev candle to current last closed candles
     if dt.hour == 9 and dt.minute == 00:
@@ -1762,7 +1795,7 @@ def detect_ping(
         # filter based on SMT and other market context
         # if nq_market_context.atr_usage > 0.8:
         #     send = True
-        send = check_for_reversal_setup_confirmation(runtime.smt_context, runtime.nq_weekly_state, runtime.nq_market_context, runtime.nq_london_market_context, runtime.nq_ny_market_context, runtime.nq_seven_hour_builder.candles, runtime.liquidity_nq, runtime.nq_sell_candidate, last_closed_nq, current_30m_start, summary_bullish_smt, summary_bearish_smt, es_context, runtime.es_sell_candidate, runtime.nq_auction_engine)
+        send = check_for_reversal_setup_confirmation(runtime.current_window, runtime.smt_context, runtime.nq_weekly_state, runtime.nq_market_context, runtime.nq_london_market_context, runtime.nq_ny_market_context, runtime.nq_seven_hour_builder.candles, runtime.liquidity_nq, runtime.nq_sell_candidate, last_closed_nq, current_30m_start, summary_bullish_smt, summary_bearish_smt, es_context, runtime.es_sell_candidate, runtime.nq_auction_engine)
         print("nq rocket triggered: ", runtime.nq_ny_market_context.execution_state["rocket_triggered"])
         # check for alert at 9:30
         if send:
@@ -1806,7 +1839,7 @@ def detect_ping(
             send = True
         # if nq_market_context.atr_usage > 0.8:
         #     send = True
-        send = check_for_reversal_setup_confirmation(runtime.smt_context, runtime.nq_weekly_state, runtime.nq_market_context, runtime.nq_london_market_context, runtime.nq_ny_market_context, runtime.nq_seven_hour_builder.candles, runtime.liquidity_nq, runtime.nq_buy_candidate, last_closed_nq, current_30m_start, summary_bullish_smt, summary_bearish_smt, es_context, runtime.es_buy_candidate, runtime.nq_auction_engine)
+        send = check_for_reversal_setup_confirmation(runtime.current_window, runtime.smt_context, runtime.nq_weekly_state, runtime.nq_market_context, runtime.nq_london_market_context, runtime.nq_ny_market_context, runtime.nq_seven_hour_builder.candles, runtime.liquidity_nq, runtime.nq_buy_candidate, last_closed_nq, current_30m_start, summary_bullish_smt, summary_bearish_smt, es_context, runtime.es_buy_candidate, runtime.nq_auction_engine)
         print("send from check nq buy candidate: ", send)
         # check for alert at 9:30
         if send:
@@ -1843,7 +1876,7 @@ def detect_ping(
         # rejection of IB at asia session sweep
         # atr for move
         send = False                    
-        send = check_for_reversal_setup_confirmation(runtime.smt_context, runtime.es_weekly_state, runtime.es_market_context, runtime.es_london_market_context, runtime.es_ny_market_context, runtime.es_seven_hour_builder.candles, runtime.liquidity_es, runtime.es_sell_candidate, last_closed_es, current_30m_start, summary_bullish_smt, summary_bearish_smt, nq_context, runtime.nq_sell_candidate, runtime.es_auction_engine)
+        send = check_for_reversal_setup_confirmation(runtime.current_window, runtime.smt_context, runtime.es_weekly_state, runtime.es_market_context, runtime.es_london_market_context, runtime.es_ny_market_context, runtime.es_seven_hour_builder.candles, runtime.liquidity_es, runtime.es_sell_candidate, last_closed_es, current_30m_start, summary_bullish_smt, summary_bearish_smt, nq_context, runtime.nq_sell_candidate, runtime.es_auction_engine)
         print("send 1: ", send)
         # if (es_market_context.day_type == "reversal" or es_market_context.day_type is None) and nq_market_context.bias == "bearish":
         #     send = True
@@ -1898,7 +1931,7 @@ def detect_ping(
             send = True
         # if es_market_context.atr_usage > 0.8:
         #     send = True
-        send = check_for_reversal_setup_confirmation(runtime.smt_context, runtime.es_weekly_state, runtime.es_market_context, runtime.es_london_market_context, runtime.es_ny_market_context, runtime.es_seven_hour_builder.candles, runtime.liquidity_es, runtime.es_buy_candidate, last_closed_es, current_30m_start, summary_bullish_smt, summary_bearish_smt, nq_context, runtime.nq_buy_candidate, runtime.es_auction_engine)
+        send = check_for_reversal_setup_confirmation(runtime.current_window, runtime.smt_context, runtime.es_weekly_state, runtime.es_market_context, runtime.es_london_market_context, runtime.es_ny_market_context, runtime.es_seven_hour_builder.candles, runtime.liquidity_es, runtime.es_buy_candidate, last_closed_es, current_30m_start, summary_bullish_smt, summary_bearish_smt, nq_context, runtime.nq_buy_candidate, runtime.es_auction_engine)
         print("send 3: ", send)
         # check for alert at 9:30
         if send:

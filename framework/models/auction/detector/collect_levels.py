@@ -10,6 +10,10 @@ def collect_levels(
     h4_swings,
     h4_fvgs,
     h4_vis,
+
+    h1_swings,
+    h1_fvgs,
+    h1_vis,
 ):
     levels = []
 
@@ -24,5 +28,9 @@ def collect_levels(
     levels.extend(h4_swings)
     levels.extend(h4_fvgs)
     levels.extend(h4_vis)
+
+    levels.extend(h1_swings)
+    levels.extend(h1_fvgs)
+    levels.extend(h1_vis)
 
     return levels

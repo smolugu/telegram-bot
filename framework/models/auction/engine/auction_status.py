@@ -42,6 +42,7 @@ def build_auction_status(context):
         daily=context.daily,
         h7=context.h7,
         h4=context.h4,
+        h1=context.h1,
     )
 
     # ---------------------------------------------------------
@@ -60,6 +61,10 @@ def build_auction_status(context):
         context.h4
     )
 
+    status.h1_status = get_individual_auction_status(
+        context.h1
+    )
+
     # ---------------------------------------------------------
     # 1. HTF interaction takes precedence
     # ---------------------------------------------------------
@@ -68,6 +73,7 @@ def build_auction_status(context):
         context.daily,
         context.h7,
         context.h4,
+        context.h1,
     ):
 
         if auction.at_htf:
@@ -96,6 +102,7 @@ def build_auction_status(context):
         ("1d", context.daily),
         ("7h", context.h7),
         ("4h", context.h4),
+        ("1h", context.h1),
     ):
 
         if auction.confirmed:

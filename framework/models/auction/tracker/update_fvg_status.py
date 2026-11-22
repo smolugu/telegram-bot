@@ -101,7 +101,12 @@ def update_fvg_status(
         # Determine FVG confirmation time
         # -----------------------------------------------------
 
-        if fvg.timeframe == "4h":
+        if fvg.timeframe == "1h":
+            fvg_confirmation_time = (
+                fvg.timestamp + timedelta(hours=1)
+            )
+
+        elif fvg.timeframe == "4h":
             fvg_confirmation_time = (
                 fvg.timestamp + timedelta(hours=4)
             )
@@ -381,7 +386,12 @@ def update_fvg_status(
         # Determine FVG confirmation time
         # -----------------------------------------------------
 
-        if fvg.timeframe == "4h":
+        if fvg.timeframe == "1h":
+            fvg_confirmation_time = (
+                fvg.timestamp + timedelta(hours=1)
+            )
+
+        elif fvg.timeframe == "4h":
             fvg_confirmation_time = (
                 fvg.timestamp + timedelta(hours=4)
             )

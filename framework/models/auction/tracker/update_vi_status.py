@@ -97,7 +97,12 @@ def update_vi_status(
         # Determine VI confirmation time
         # -----------------------------------------------------
 
-        if vi.timeframe == "4h":
+        if vi.timeframe == "1h":
+            vi_confirmation_time = (
+                vi.timestamp + timedelta(hours=1)
+            )
+
+        elif vi.timeframe == "4h":
             vi_confirmation_time = (
                 vi.timestamp + timedelta(hours=4)
             )
@@ -355,7 +360,12 @@ def update_vi_status(
         # Determine VI confirmation time
         # -----------------------------------------------------
 
-        if vi.timeframe == "4h":
+        if vi.timeframe == "1h":
+            vi_confirmation_time = (
+                vi.timestamp + timedelta(hours=1)
+            )
+
+        elif vi.timeframe == "4h":
             vi_confirmation_time = (
                 vi.timestamp + timedelta(hours=4)
             )

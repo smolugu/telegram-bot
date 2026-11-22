@@ -61,7 +61,12 @@ def update_swing_status(
         # Determine when the swing becomes eligible for interaction
         # ---------------------------------------------------------
 
-        if swing.timeframe == "4h":
+        if swing.timeframe == "1h":
+            swing_confirmation_time = (
+                swing.timestamp + timedelta(hours=2)
+            )
+        
+        elif swing.timeframe == "4h":
             swing_confirmation_time = (
                 swing.timestamp + timedelta(hours=8)
             )
@@ -229,7 +234,10 @@ def update_swing_status(
 
                 if htf_candle.close > swing.price:
                     swing.status = HTFSwingStatus.RECLAIMED
-                    if swing.timeframe == "4h":
+                    if swing.timeframe == "1h":
+                        swing.reclaim_time = htf_candle.timestamp + timedelta(hours=1)
+
+                    elif swing.timeframe == "4h":
                         swing.reclaim_time = htf_candle.timestamp + timedelta(hours=4)
             
                     elif swing.timeframe == "7h":
@@ -248,7 +256,10 @@ def update_swing_status(
 
                 if htf_candle.close < swing.price:
                     swing.status = HTFSwingStatus.RECLAIMED
-                    if swing.timeframe == "4h":
+                    if swing.timeframe == "1h":
+                        swing.reclaim_time = htf_candle.timestamp + timedelta(hours=1)
+
+                    elif swing.timeframe == "4h":
                         swing.reclaim_time = htf_candle.timestamp + timedelta(hours=4)
             
                     elif swing.timeframe == "7h":

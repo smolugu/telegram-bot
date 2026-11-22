@@ -233,6 +233,15 @@ def _update_timeframe_progress(
        - Find the closest previously swept opposing level.
        - Preserve that direction in previous_direction.
        - Mark at_htf=True.
+    
+    Important attribute information
+    1. direction: direction of auction, direction of auction at htf, direction with respect to htf
+    2. previous_direction: previous confirmed direction when at htf
+    3. confirmed_direction: updated at 40% progress, set to neutral at htf
+    4. anticipated_direction: set to neutral at htf and when falling below 40%
+    # reversal signs: anticipated_direction == neutral or reversal direction
+    #                 confirmed_direction == reversal direction
+    #                 previous_direction == opp to reversal direction
     """
 
     current_price = candle_30m.close
@@ -504,9 +513,12 @@ def _update_timeframe_progress(
             direction
         )
 
-        tf_auction_progress.confirmed_direction = (
-            direction
-        )
+        # tf_auction_progress.confirmed_direction = (
+        #     direction
+        # )
+        # trend direction is stored in tf_auction_progress.direction
+        # confirmed_direction is set to neutral at htf
+        tf_auction_progress.confirmed_direction = AuctionDirection.NEUTRAL
 
         tf_auction_progress.confirmed = False
         tf_auction_progress.progress = 0.0
@@ -764,6 +776,13 @@ def update_auction_progress(context, candle_30m):
     
     _update_timeframe_progress(
         context.h4,
+        context.bullish_levels,
+        context.bearish_levels,
+        candle_30m,
+    )
+
+    _update_timeframe_progress(
+        context.h1,
         context.bullish_levels,
         context.bearish_levels,
         candle_30m,

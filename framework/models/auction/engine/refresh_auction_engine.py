@@ -74,7 +74,7 @@ def update_new_htf_levels(
         )
 
 
-def refresh_auction_engine(auction_engine, candle_30m, ltf_candles, last_3_4h_candles, last_3_7h_candles, last_3_1d_candles):
+def refresh_auction_engine(auction_engine, candle_30m, ltf_candles, last_3_1h_candles, last_3_4h_candles, last_3_7h_candles, last_3_1d_candles):
 
 
     # 1. update levels status with candle_30m before adding any new levels
@@ -83,6 +83,7 @@ def refresh_auction_engine(auction_engine, candle_30m, ltf_candles, last_3_4h_ca
         auction_engine.context,
         candle_30m,
         ltf_candles,
+        last_3_1h_candles,
         last_3_4h_candles,
         last_3_7h_candles,
         last_3_1d_candles,

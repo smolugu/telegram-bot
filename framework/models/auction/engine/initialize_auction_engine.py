@@ -29,6 +29,7 @@ def initialize_auction_engine(auction_engine, candles_for_auction):
     daily_candles = candles_for_auction.get("1d", [])
     h7_candles = candles_for_auction.get("7h", [])
     h4_candles = candles_for_auction.get("4h", [])
+    h1_candles = candles_for_auction.get("1h", [])
 
     # ---------------------------------------------------------
     # 2. Detect HTF levels
@@ -46,6 +47,10 @@ def initialize_auction_engine(auction_engine, candles_for_auction):
     h4_fvgs = detect_fvg(h4_candles,timeframe="4h",)
     h4_vis = detect_vi(h4_candles,timeframe="4h",)
 
+    h1_swings = detect_swings(h1_candles,timeframe="1h",)
+    h1_fvgs = detect_fvg(h1_candles,timeframe="1h",)
+    h1_vis = detect_vi(h1_candles,timeframe="1h",)
+
     # ---------------------------------------------------------
     # 3. Collect all HTF levels
     # ---------------------------------------------------------
@@ -62,6 +67,10 @@ def initialize_auction_engine(auction_engine, candles_for_auction):
         h4_swings=h4_swings,
         h4_fvgs=h4_fvgs,
         h4_vis=h4_vis,
+
+        h1_swings=h1_swings,
+        h1_fvgs=h1_fvgs,
+        h1_vis=h1_vis,
     )
     # print("levels before: ", levels)
     levels = update_historical_level_state(levels, candles_for_auction)

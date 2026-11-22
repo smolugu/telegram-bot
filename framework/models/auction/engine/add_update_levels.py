@@ -87,7 +87,7 @@ def _add_htf_level(
             
 
 
-def update_current_level_status(context, candle_30m, ltf_candles, last_3_4h_candles,
+def update_current_level_status(context, candle_30m, ltf_candles, last_3_1h_candles, last_3_4h_candles,
         last_3_7h_candles, last_3_1d_candles):
     """
     Update all HTF level states using the completed 30m candle.
@@ -99,7 +99,9 @@ def update_current_level_status(context, candle_30m, ltf_candles, last_3_4h_cand
     for level in all_levels:
         # htf_candles = historical_candles.get(fvgs[0].timeframe, [])
         htf_candles = []
-        if level.timeframe == '4h':
+        if level.timeframe == "1h":
+            htf_candles = last_3_1h_candles or []
+        elif level.timeframe == '4h':
             htf_candles = last_3_4h_candles or []
         elif level.timeframe == '7h':
             htf_candles = last_3_7h_candles or []
@@ -166,7 +168,10 @@ def update_current_level_status(context, candle_30m, ltf_candles, last_3_4h_cand
 
         mitl_htf_candles = []
 
-        if mitl.timeframe == "4h":
+        if mitl.timeframe == "1h":
+            mitl_htf_candles = last_3_1h_candles or []
+            
+        elif mitl.timeframe == "4h":
             mitl_htf_candles = last_3_4h_candles or []
 
         elif mitl.timeframe == "7h":

@@ -7,6 +7,69 @@ from framework.models.auction.models.auction_status import AuctionStatus
 #     state = auction_status.h7_status["state"]
 #     direction = auction_status.h7_status["direction"]
 
+def get_st_auction_details(
+    auction_engine,
+    co_asset_auction_engine,
+) -> bool:
+
+    def is_auction_in_progress(auction):
+        is_bullish_auction_in_progress = False
+        is_bearish_auction_in_progress = False
+        # reversal signs: anticipated_direction == neutral or reversal direction
+        #                 confirmed_direction == reversal direction
+        #                 previous_direction == opp to reversal direction
+        if auction.confirmed_direction == AuctionDirection.BEARISH:
+            is_bullish_auction_in_progress = False
+            is_bearish_auction_in_progress = True
+        elif auction.confirmed_direction == AuctionDirection.BULLISH:
+            is_bullish_auction_in_progress = True
+            is_bearish_auction_in_progress = False
+        elif auction.previous_direction == AuctionDirection.BULLISH and (auction.direction == AuctionDirection.BEARISH or auction.progress == 0.0):
+            # initial signs of bearish auction progress, candidate direction is confirmation
+            # price can still be at htf (auction.progress == 0) and bearish candidate confirmation
+            # price can be below htf (auction.direction == AuctionDirection.BEARISH) at formation of bearish candidate
+            is_bullish_auction_in_progress = False
+            is_bearish_auction_in_progress = True
+        elif auction.previous_direction == AuctionDirection.BEARISH and (auction.direction == AuctionDirection.BULLISH or auction.progress == 0.0):
+            # initial signs of bullish auction progress, candidate direction is confirmation
+            is_bullish_auction_in_progress = True
+            is_bearish_auction_in_progress = False
+        return is_bullish_auction_in_progress, is_bearish_auction_in_progress
+        
+        
+    is_bullish_auction_in_progress = False
+    is_bearish_auction_in_progress = False
+    # Primary asset auction completion
+    print("1h")
+    is_1h_bullish_auction_in_progress, is_1h_bearish_auction_in_progress = is_auction_in_progress(
+        auction_engine.status.h1,
+    )
+    
+    is_1h_bullish_co_asset_auction_in_progress, is_1h_bearish_co_asset_auction_in_progress = is_auction_in_progress(
+        co_asset_auction_engine.status.h1,
+    )
+    
+    print("1h bullish auction in progress: ", is_1h_bullish_auction_in_progress)
+    
+    print("1h bullish coasset auction in progress: ", is_1h_bullish_co_asset_auction_in_progress)
+    
+    is_bullish_auction_in_progress = (
+        (is_1h_bullish_auction_in_progress) or 
+        (is_1h_bullish_co_asset_auction_in_progress)
+    )
+    print("is_st_bullish_auction_in_progress: ", is_bullish_auction_in_progress)
+    print("=================")
+    print("1h bearish auction in progress: ", is_1h_bearish_auction_in_progress)
+    
+    print("1h bearish coasset auction in progress: ", is_1h_bearish_co_asset_auction_in_progress)
+    
+    is_bearish_auction_in_progress = (
+        (is_1h_bearish_auction_in_progress)
+        or (is_1h_bearish_co_asset_auction_in_progress)
+    )
+    print("is_st_bearish_auction_in_progress: ", is_bearish_auction_in_progress)
+    
+    return is_bullish_auction_in_progress, is_bearish_auction_in_progress
 
 def get_auction_details(
     auction_engine,
@@ -16,17 +79,22 @@ def get_auction_details(
     def is_auction_in_progress(auction):
         is_bullish_auction_in_progress = False
         is_bearish_auction_in_progress = False
+        # reversal signs: anticipated_direction == neutral or reversal direction
+        #                 confirmed_direction == reversal direction
+        #                 previous_direction == opp to reversal direction
         if auction.confirmed_direction == AuctionDirection.BEARISH:
             is_bullish_auction_in_progress = False
             is_bearish_auction_in_progress = True
         elif auction.confirmed_direction == AuctionDirection.BULLISH:
             is_bullish_auction_in_progress = True
             is_bearish_auction_in_progress = False
-        elif auction.previous_direction == AuctionDirection.BULLISH and auction.progress > 0.0 and auction.progress < 1.0:
+        elif auction.previous_direction == AuctionDirection.BULLISH and (auction.direction == AuctionDirection.BEARISH or auction.progress == 0.0):
             # initial signs of bearish auction progress, candidate direction is confirmation
+            # price can still be at htf (auction.progress == 0) and bearish candidate confirmation
+            # price can be below htf (auction.direction == AuctionDirection.BEARISH) at formation of bearish candidate
             is_bullish_auction_in_progress = False
             is_bearish_auction_in_progress = True
-        elif auction.previous_direction == AuctionDirection.BEARISH and auction.progress > 0.0 and auction.progress < 1.0:
+        elif auction.previous_direction == AuctionDirection.BEARISH and (auction.direction == AuctionDirection.BULLISH or auction.progress == 0.0):
             # initial signs of bullish auction progress, candidate direction is confirmation
             is_bullish_auction_in_progress = True
             is_bearish_auction_in_progress = False
@@ -52,19 +120,29 @@ def get_auction_details(
     is_4h_bullish_co_asset_auction_in_progress, is_4h_bearish_co_asset_auction_in_progress = is_auction_in_progress(
             co_asset_auction_engine.status.h4,
         )
-
+    print("7h bullish auction in progress: ", is_7h_bullish_auction_in_progress)
+    print("4h bullish...: ", is_4h_bullish_auction_in_progress)
+    print("7h bullish coasset auction in progress: ", is_7h_bullish_co_asset_auction_in_progress)
+    print("4h bullish coasset...: ", is_4h_bullish_co_asset_auction_in_progress)
     is_bullish_auction_in_progress = (
-        is_7h_bullish_auction_in_progress 
-        and is_4h_bullish_auction_in_progress 
-        and is_7h_bullish_co_asset_auction_in_progress 
-        and is_4h_bullish_co_asset_auction_in_progress
+        (is_7h_bullish_auction_in_progress 
+        or is_4h_bullish_auction_in_progress) or 
+        (is_7h_bullish_co_asset_auction_in_progress 
+        or is_4h_bullish_co_asset_auction_in_progress)
     )
+    print("is_bullish_auction_in_progress: ", is_bullish_auction_in_progress)
+    print("=================")
+    print("7h bearish auction in progress: ", is_7h_bearish_auction_in_progress)
+    print("4h bearish...: ", is_4h_bearish_auction_in_progress)
+    print("7h bearish coasset auction in progress: ", is_7h_bearish_co_asset_auction_in_progress)
+    print("4h bearish coasset...: ", is_4h_bearish_co_asset_auction_in_progress)
     is_bearish_auction_in_progress = (
-        is_7h_bearish_auction_in_progress 
-        and is_4h_bearish_auction_in_progress 
-        and is_7h_bearish_co_asset_auction_in_progress 
-        and is_4h_bearish_co_asset_auction_in_progress
+        (is_7h_bearish_auction_in_progress 
+        or is_4h_bearish_auction_in_progress)
+        or (is_7h_bearish_co_asset_auction_in_progress 
+        or is_4h_bearish_co_asset_auction_in_progress)
     )
+    print("is_bearish_auction_in_progress: ", is_bearish_auction_in_progress)
     
     return is_bullish_auction_in_progress, is_bearish_auction_in_progress
 

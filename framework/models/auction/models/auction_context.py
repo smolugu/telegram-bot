@@ -26,6 +26,10 @@ class AuctionContext:
     h4: AuctionProgress = field(
         default_factory=lambda: AuctionProgress("4h", "NEUTRAL")
     )
+
+    h1: AuctionProgress = field(
+        default_factory=lambda: AuctionProgress("1h", "NEUTRAL")
+    )
     
     bullish_swings: list = field(default_factory=list)
     bearish_swings: list = field(default_factory=list)

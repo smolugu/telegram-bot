@@ -1,7 +1,7 @@
 from framework.models.auction.models.auction_progress import AuctionDirection
 from framework.models.compression import detect_compression
 from framework.models.displacement import is_displacement_candle
-from framework.models.filters.auction_filter import allowed_auction_direction, check_auction_status, get_auction_details, get_auction_direction
+from framework.models.filters.auction_filter import allowed_auction_direction, check_auction_status, get_auction_details, get_st_auction_details, get_auction_direction
 from framework.models.final_context import determine_ping_direction
 from framework.models.ib_alignment import analyze_cross_asset_alignment
 from helpers.enums import WeeklyBiasEnums
@@ -10,6 +10,7 @@ from helpers.sessions import in_session
 from helpers.time_windows import get_active_window
 from logs.log_candidates import log_alerted_candidate, log_reversal_candidate
 from engine.helpers.start_of_day import get_start_of_trading_day
+from helpers.additional_windows import SPECIFIC_WINDOWS
 
 from datetime import datetime, time
 from zoneinfo import ZoneInfo
@@ -186,7 +187,7 @@ def context_for_london(market_context):
         "require_smt_confirmation": require_smt_confirmation,  # update with actual logic
     }
 
-def check_for_reversal_setup_confirmation(smt_context, weekly_context, market_context, london_context, newyork_context, seven_hour_builder_candles, liquidity_levels, candidate, last_closed_candle, current_30m_start, bullish_smt_summary, bearish_smt_summary, co_asset, co_asset_candidate, auction_engine):
+def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_context, market_context, london_context, newyork_context, seven_hour_builder_candles, liquidity_levels, candidate, last_closed_candle, current_30m_start, bullish_smt_summary, bearish_smt_summary, co_asset, co_asset_candidate, auction_engine):
     # get session time
     # bias from previous 7hr candle (ex: bearish)
     # price is below (bearish) previous 7hr candle and (or) rejecting previous 7hr ib
@@ -769,21 +770,25 @@ def check_for_reversal_setup_confirmation(smt_context, weekly_context, market_co
     asia_swept = False
 
     # check session, identify session
-    is_london_window = in_session(current_30m_start, 0, 0, 7, 0)
-    is_1am_wick_window = in_session(current_30m_start, 0, 0, 2, 0)
-    is_london_killzone = in_session(current_30m_start, 3, 0, 5, 0)
+    is_london_window = False
+    # is_london_window = in_session(current_30m_start, 0, 0, 7, 0)        
+    is_1am_wick_window = True if current_window == "7h_wick_0100" else False
+    is_london_killzone = False
+    # is_london_killzone = in_session(current_30m_start, 3, 0, 5, 0)
     
-    is_8am_wick_window = in_session(current_30m_start, 7, 0, 9, 30)
+    is_8am_wick_window = True if current_window == "7h_wick_0800" else False
+    is_post_london_killzone = False
+    # is_post_london_killzone = in_session(current_30m_start, 5, 0, 6, 30)
     
-    is_post_london_killzone = in_session(current_30m_start, 5, 0, 6, 30)
-    
-    is_post_1AM_IB = in_session(current_30m_start, 2, 0, 7, 0)
+    is_post_1AM_IB = True if current_window == "post_1AM_IB" else False
     is_post_1AM_IB_old = False
     
-    is_post_8AM_IB = in_session(current_30m_start, 9, 30, 15, 0 )
+    is_post_8AM_IB = True if current_window == "post_8AM_IB" else False
     # in ny killzone lets include 8am wick window as out setup forms around 7hr wicks
-    is_ny_am_killzone = in_session(current_30m_start, 8, 0, 11, 30)
-    is_ny_lunch_time = in_session(current_30m_start, 12, 0, 13, 30)
+    is_ny_am_killzone = False
+    # is_ny_am_killzone = in_session(current_30m_start, 8, 0, 11, 30)
+    is_ny_lunch_time = False
+    # is_ny_lunch_time = in_session(current_30m_start, 12, 0, 13, 30)
     expansion_setup = False
     if market_context.compression_flags["nested_1_in_18"] or market_context.compression_flags["engulfing_1_over_18"]:
         # sweep is valid, already checked
@@ -819,6 +824,12 @@ def check_for_reversal_setup_confirmation(smt_context, weekly_context, market_co
         auction_engine, 
         co_asset["auction_engine"],
     )
+    is_st_bullish_auction_in_progress, is_st_bearish_auction_in_progress = get_st_auction_details(
+        auction_engine, 
+        co_asset["auction_engine"],
+    )
+    print("is_st_bullish_auction_in_progress: ", is_st_bullish_auction_in_progress)
+    print("is_st_bearish_auction_in_progress: ", is_st_bearish_auction_in_progress)
     print("is_atr_filter: ", is_atr_filter)
     print("daily_atr: ", market_context.daily_atr)
     is_bullish_atr_exhausted, is_bearish_atr_exhausted = direction_atr_exhaustion()
@@ -834,7 +845,14 @@ def check_for_reversal_setup_confirmation(smt_context, weekly_context, market_co
     # rejection or fvg_confirmed or strong OB
 
     is_sweep_rejection = candidate.fvg_confirmed or candidate.sweep_and_ob_confirmed or is_displacement
-
+    def get_structure_smt():
+        
+        return False
+    # check structure smt
+    dt_current = current_30m_start
+    is_structure_smt = False
+    # if dt_current >= 9:
+        # is_structure_smt = get_structure_smt()
     
 
     # -----------------------------------------------
@@ -1038,6 +1056,7 @@ def check_for_reversal_setup_confirmation(smt_context, weekly_context, market_co
                     and is_smt
                     and is_rejection
                     and is_displacement
+                    and not is_st_bearish_auction_in_progress
                 ):
                     reversal_confirmation = True
                     candidate.ping_type = "Rocket"
@@ -1049,6 +1068,7 @@ def check_for_reversal_setup_confirmation(smt_context, weekly_context, market_co
                     is_bullish_auction_in_progress
                     and is_smt
                     and is_rejection
+                    and not is_st_bearish_auction_in_progress
                 ):
                     reversal_confirmation = True
                     candidate.ping_type = "Rocket"
@@ -1062,6 +1082,7 @@ def check_for_reversal_setup_confirmation(smt_context, weekly_context, market_co
                     and is_smt
                     and is_rejection
                     and is_displacement
+                    and not is_st_bullish_auction_in_progress
                 ):
                     reversal_confirmation = True
                     candidate.ping_type = "Flush"
@@ -1073,6 +1094,7 @@ def check_for_reversal_setup_confirmation(smt_context, weekly_context, market_co
                     is_bearish_auction_in_progress
                     and is_smt
                     and is_rejection
+                    and not is_st_bullish_auction_in_progress
                 ):
                     reversal_confirmation = True
                     candidate.ping_type = "Flush"
@@ -1084,14 +1106,22 @@ def check_for_reversal_setup_confirmation(smt_context, weekly_context, market_co
 
         elif london_structure_name == "bullish_migration":
             print("bullish migration at 1am IB")
+            print("is_bullish_auction_in_progress: ", is_bullish_auction_in_progress)
+            print("is_bearish_auction_in_progress: ", is_bearish_auction_in_progress)
+            print("is_st_bullish_auction_in_progress: ", is_st_bullish_auction_in_progress)
+            print("is_st_bearish_auction_in_progress: ", is_st_bearish_auction_in_progress)
             # short from is_atr_filter
-            # long upon bullish auction in progress
+            # longs only upon bullish auction in progress
             if look_for_longs and allow_conflict_longs and not flush_triggered and not rocket_triggered:
+                
                 if (
-                    is_smt
+                    is_atr_filter
+                    and is_smt
                     and is_rejection
                     and is_bullish_auction_in_progress
+                    and not is_st_bearish_auction_in_progress
                 ):
+                    # TODO: we need specific level for migration
                     reversal_confirmation = True
                     candidate.ping_type = "Rocket"
                     candidate.initial_target_price = market_context.session_high
@@ -1103,6 +1133,7 @@ def check_for_reversal_setup_confirmation(smt_context, weekly_context, market_co
                     is_atr_filter
                     and is_smt
                     and is_rejection
+                    and not is_st_bullish_auction_in_progress
                 ):
                     reversal_confirmation = True
                     candidate.ping_type = "Flush"
@@ -1119,13 +1150,19 @@ def check_for_reversal_setup_confirmation(smt_context, weekly_context, market_co
 
         elif london_structure_name == "bearish_migration":
             print("bearish migration at 1am IB")
+            print("is_bullish_auction_in_progress: ", is_bullish_auction_in_progress)
+            print("is_bearish_auction_in_progress: ", is_bearish_auction_in_progress)
+            print("is_st_bullish_auction_in_progress: ", is_st_bullish_auction_in_progress)
+            print("is_st_bearish_auction_in_progress: ", is_st_bearish_auction_in_progress)
             # long from is_atr_filter
-            # short upon bearish auction in progress
+            # shorts only upon bearish auction in progress
             if look_for_shorts and allow_conflict_shorts and not flush_triggered and not rocket_triggered:
                 if (
-                    is_smt
+                    is_atr_filter
+                    and is_smt
                     and is_rejection
                     and is_bearish_auction_in_progress
+                    and not is_st_bullish_auction_in_progress
                 ):
                     reversal_confirmation = True
                     candidate.ping_type = "Flush"
@@ -1138,6 +1175,7 @@ def check_for_reversal_setup_confirmation(smt_context, weekly_context, market_co
                     is_atr_filter
                     and is_smt
                     and is_rejection
+                    and not is_st_bearish_auction_in_progress
                 ):
                     reversal_confirmation = True
                     candidate.ping_type = "Rocket"
@@ -1150,16 +1188,23 @@ def check_for_reversal_setup_confirmation(smt_context, weekly_context, market_co
                         candidate.final_target = "ATR"
                         candidate.final_target_price = bullish_atr_target_price
                     london_context.execution_state["rocket_triggered"] = True
+            
         elif london_structure_name == "bullish_overlap":
             print("bullish overlap at 1am IB")
+            print("is_bullish_auction_in_progress: ", is_bullish_auction_in_progress)
+            print("is_bearish_auction_in_progress: ", is_bearish_auction_in_progress)
+            print("is_st_bullish_auction_in_progress: ", is_st_bullish_auction_in_progress)
+            print("is_st_bearish_auction_in_progress: ", is_st_bearish_auction_in_progress)
+
             co_asset_structure_name = co_asset["newyork_context"].structure["name"]
             if co_asset_structure_name in ("bearish_overlap", "bearish_migration"):
                 is_smt = True
-            if look_for_longs and allow_conflict_longs and not rocket_triggered:
+            if look_for_longs and allow_conflict_longs and not rocket_triggered and not flush_triggered:
                 if (
                     is_atr_filter
                     and is_smt
                     and is_rejection
+                    and not is_st_bearish_auction_in_progress
                 ):
                     reversal_confirmation = True
                     candidate.ping_type = "Rocket"
@@ -1170,11 +1215,12 @@ def check_for_reversal_setup_confirmation(smt_context, weekly_context, market_co
                         candidate.final_target = "ATR"
                         candidate.final_target_price = bullish_atr_target_price
                     london_context.execution_state["rocket_triggered"] = True
-            elif look_for_shorts and allow_conflict_shorts and not flush_triggered:
+            elif look_for_shorts and allow_conflict_shorts and not flush_triggered and not rocket_triggered:
                 if (
                     is_atr_filter
                     and is_smt
                     and is_rejection
+                    and not is_st_bullish_auction_in_progress
                 ):
                     reversal_confirmation = True
                     candidate.ping_type = "Flush"
@@ -1188,14 +1234,17 @@ def check_for_reversal_setup_confirmation(smt_context, weekly_context, market_co
                     
         elif london_structure_name == "bearish_overlap":
             print("bearish overlap at 1am IB")
+            print("is_bullish_auction_in_progress: ", is_bullish_auction_in_progress)
+            print("is_bearish_auction_in_progress: ", is_bearish_auction_in_progress)
             co_asset_structure_name = co_asset["newyork_context"].structure["name"]
             if co_asset_structure_name in ("bullish_overlap", "bullish_migration"):
                 is_smt = True
-            if look_for_shorts and allow_conflict_shorts and not flush_triggered:
+            if look_for_shorts and allow_conflict_shorts and not flush_triggered and not rocket_triggered:
                 if (
                     is_atr_filter
                     and is_smt
                     and is_rejection
+                    and not is_st_bullish_auction_in_progress
                 ):
                     reversal_confirmation = True
                     candidate.ping_type = "Flush"
@@ -1206,11 +1255,12 @@ def check_for_reversal_setup_confirmation(smt_context, weekly_context, market_co
                         candidate.final_target = "ATR"
                         candidate.final_target_price = bearish_atr_target_price
                     london_context.execution_state["flush_triggered"] = True
-            elif look_for_longs and allow_conflict_longs and not rocket_triggered:
+            elif look_for_longs and allow_conflict_longs and not rocket_triggered and not flush_triggered:
                 if (
                     is_atr_filter
                     and is_smt
                     and is_rejection
+                    and not is_st_bearish_auction_in_progress
                 ):
                     reversal_confirmation = True
                     candidate.ping_type = "Rocket"
@@ -1221,13 +1271,17 @@ def check_for_reversal_setup_confirmation(smt_context, weekly_context, market_co
                         candidate.final_target = "ATR"
                         candidate.final_target_price = bullish_atr_target_price
                     london_context.execution_state["rocket_triggered"] = True
+            
         else:
             print("No london structure found")
-            if look_for_shorts and is_bearish_continuation and not flush_triggered:
+            print("is_bullish_auction_in_progress: ", is_bullish_auction_in_progress)
+            print("is_bearish_auction_in_progress: ", is_bearish_auction_in_progress)
+            if look_for_shorts and is_bearish_continuation and not is_bullish_auction_in_progress and not flush_triggered:
                 if (
                     is_atr_filter
                     and is_smt
                     and is_rejection
+                    and not is_st_bullish_auction_in_progress
                 ):
                     reversal_confirmation = True
                     candidate.ping_type = "Flush"
@@ -1235,11 +1289,12 @@ def check_for_reversal_setup_confirmation(smt_context, weekly_context, market_co
                     candidate.final_target = "ATR"
                     candidate.final_target_price = bearish_atr_target_price
                     london_context.execution_state["flush_triggered"] = True
-            elif look_for_longs and is_bullish_continuation and not rocket_triggered:
+            elif look_for_longs and is_bullish_continuation and not is_bearish_auction_in_progress  and not rocket_triggered:
                 if (
                     is_atr_filter
                     and is_smt
                     and is_rejection
+                    and not is_st_bearish_auction_in_progress
                 ):
                     reversal_confirmation = True
                     candidate.ping_type = "Rocket"
@@ -1247,7 +1302,8 @@ def check_for_reversal_setup_confirmation(smt_context, weekly_context, market_co
                     candidate.final_target = "ATR"
                     candidate.final_target_price = bullish_atr_target_price
                     london_context.execution_state["rocket_triggered"] = True
-        
+            # not sending alerts when there is no clear structure
+            # reversal_confirmation = False
         
     elif is_8am_wick_window:
         # use auction direction + htf bias
@@ -1260,7 +1316,9 @@ def check_for_reversal_setup_confirmation(smt_context, weekly_context, market_co
         #     time(9, 0),
         #     tzinfo=ny_tz
         # )
+        
         dt = last_closed_candle.timestamp
+        
         # check for compression at 8am IB
         if (
             (dt.hour == 8 and dt.minute == 30)
@@ -3013,11 +3071,13 @@ def check_for_reversal_setup_confirmation(smt_context, weekly_context, market_co
                 # and rocket already triggered)
             ):
                 print("looking for shorts")
+                print("is_bullish_auc: ", is_bullish_auction_in_progress)
                 if (
                     is_atr_filter
                     and is_smt
                     and is_rejection
                     and is_displacement
+                    and not is_bullish_auction_in_progress
                 ):
                     reversal_confirmation = True
                     candidate.ping_type = "Flush"
@@ -3047,6 +3107,7 @@ def check_for_reversal_setup_confirmation(smt_context, weekly_context, market_co
                         )
 
                     newyork_context.execution_state["flush_triggered"] = True
+                
             else:
                 print("no filters found")
 

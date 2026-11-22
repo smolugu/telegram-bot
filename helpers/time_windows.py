@@ -76,14 +76,22 @@ def is_in_reversal_window(timestamp_iso: str, windows: dict):
 
 
 def get_active_window(timestamp, wick_minutes=90):
-    ts=None
+    tz = ZoneInfo("America/New_York")
+
     if isinstance(timestamp, str):
         ts = datetime.fromisoformat(timestamp)
     else:
         ts = timestamp
-
+    
+    # Normalize timestamp to New York time
     if ts.tzinfo is None:
-        ts = NY_TZ.localize(ts)
+        ts = ts.replace(tzinfo=tz)
+    else:
+        ts = ts.astimezone(tz)
+
+    ts_time = ts.time()
+    
+    
 
     # -------------------------------------------------
     # 1️⃣ Regular Time Windows (NY lunch, London etc.)
@@ -96,12 +104,19 @@ def get_active_window(timestamp, wick_minutes=90):
             continue
 
         start_str, end_str = window_range
+        start_time = time.fromisoformat(start_str)
+        end_time = time.fromisoformat(end_str)
 
-        start_time = datetime.strptime(start_str, "%H:%M").time()
-        end_time   = datetime.strptime(end_str, "%H:%M").time()
-
-        if start_time <= ts_time <= end_time:
+        if start_time <= ts_time < end_time:
             return window_name
+
+        # start_str, end_str = window_range
+
+        # start_time = datetime.strptime(start_str, "%H:%M").time()
+        # end_time   = datetime.strptime(end_str, "%H:%M").time()
+
+        # if start_time <= ts_time <= end_time:
+        #     return window_name
 
     # -------------------------------------------------
     # 2️⃣ Explicit 7H Wick Windows

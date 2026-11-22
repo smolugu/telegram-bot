@@ -43,10 +43,16 @@ def update_cisd_status(
         # Confirmation time
         # ---------------------------------------------------------
 
-        if cisd.timeframe == "4h":
+        if cisd.timeframe == "1h":
+            cisd_confirmation_time = (
+                cisd.timestamp + timedelta(hours=1)
+            )
+
+        elif cisd.timeframe == "4h":
             cisd_confirmation_time = (
                 cisd.timestamp + timedelta(hours=4)
             )
+
         elif cisd.timeframe == "7h":
             cisd_confirmation_time = (
                 cisd.timestamp + timedelta(hours=7)

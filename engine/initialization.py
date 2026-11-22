@@ -390,7 +390,7 @@ def  initialize_ping(contract_repo, candle_repo, runtime, weekday):
             )
 
             # NQ
-            nq_1h_candles = candle_repo.get_between(
+            nq_1h_auction = candle_repo.get_between(
                 contract=runtime.nq_contract,
                 timeframe=60,
                 start=auction_start_utc_10,
@@ -432,7 +432,7 @@ def  initialize_ping(contract_repo, candle_repo, runtime, weekday):
             )
 
             # ES
-            es_1h_candles = candle_repo.get_between(
+            es_1h_auction = candle_repo.get_between(
                 contract=runtime.es_contract,
                 timeframe=60,
                 start=auction_start_utc_10,
@@ -475,6 +475,7 @@ def  initialize_ping(contract_repo, candle_repo, runtime, weekday):
 
             nq_candles_for_auction = {
                 "3m": nq_3m_auction,
+                "1h": nq_1h_auction,
                 "4h": nq_4h_auction,
                 "7h": nq_7h_auction,
                 "1d": nq_1d_auction,
@@ -482,6 +483,7 @@ def  initialize_ping(contract_repo, candle_repo, runtime, weekday):
 
             es_candles_for_auction = {
                 "3m": es_3m_auction,
+                "1h": es_1h_auction,
                 "4h": es_4h_auction,
                 "7h": es_7h_auction,
                 "1d": es_1d_auction,
