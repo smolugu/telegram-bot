@@ -38,6 +38,8 @@ class AuctionProgress:
 
     at_htf: bool = False
     at_htf_level = None
+    latest_htf_swept = None
+    latest_htf_swept_timestamp = None
 
     # Auction direction that brought price to HTF
     previous_direction: AuctionDirection = (
@@ -49,15 +51,16 @@ class AuctionProgress:
 
     completed: bool = False
 
-    continuation_direction: AuctionDirection = (
-        AuctionDirection.NEUTRAL
-    )
-    continuation_objective: float | None = None
+    continuation_objective: object | None = None
+    continuation_direction: AuctionDirection = AuctionDirection.NEUTRAL
+    continuation_progress: float = 0.0
+    continuation_confirmed: bool = False
 
-    reversal_direction: AuctionDirection = (
-        AuctionDirection.NEUTRAL
-    )
-    reversal_objective: float | None = None
+    reversal_objective: object | None = None
+    reversal_direction: AuctionDirection = AuctionDirection.NEUTRAL
+    reversal_progress: float = 0.0
+    reversal_confirmed: bool = False
+    
 
     def summary(self) -> dict:
         return {

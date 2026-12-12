@@ -94,7 +94,9 @@ def update_fvg_status(
         # Once reclaimed, the FVG lifecycle is complete.
         # -----------------------------------------------------
 
-        if fvg.status == HTFFvgStatus.RECLAIMED or fvg.status == HTFFvgStatus.MITIGATED:
+        # if fvg.status == HTFFvgStatus.RECLAIMED or fvg.status == HTFFvgStatus.MITIGATED:
+        #     continue
+        if fvg.status == HTFFvgStatus.RECLAIMED:
             continue
 
         # -----------------------------------------------------
@@ -140,7 +142,7 @@ def update_fvg_status(
             # Ignore candles before FVG confirmation
             # -------------------------------------------------
 
-            if candle.timestamp <= fvg_confirmation_time:
+            if candle.timestamp < fvg_confirmation_time:
                 continue
 
             # =================================================
@@ -155,8 +157,14 @@ def update_fvg_status(
                 # This establishes that the current candle is
                 # potentially the first interaction with the FVG.
                 # -------------------------------------------------
+                previous_above = previous_candle.low > fvg.upper
+                previous_interacted = (
+                    previous_candle.low <= fvg.upper
+                    and previous_candle.high >= fvg.lower
+                )
 
-                if previous_candle.low >= fvg.upper:
+                # if previous_candle.low >= fvg.upper:
+                if previous_above or previous_interacted:
 
                     # ---------------------------------------------
                     # Exact touch of upper boundary
@@ -173,8 +181,10 @@ def update_fvg_status(
 
                         fvg.status = HTFFvgStatus.TOUCHED
                         # First interaction with the FVG
-                        if not fvg.is_mitigated:
-                            fvg.mitigation_time = candle.timestamp
+                        # update: we want to update mitigation time at later interaction times
+                        # if not fvg.is_mitigated:
+                        #     fvg.mitigation_time = candle.timestamp
+                        fvg.mitigation_time = candle.timestamp
                         fvg.is_touched = True
                         fvg.is_mitigated = True
                         continue
@@ -193,8 +203,9 @@ def update_fvg_status(
 
                         fvg.status = HTFFvgStatus.PARTIAL
                         # First interaction with the FVG
-                        if not fvg.is_mitigated:
-                            fvg.mitigation_time = candle.timestamp
+                        # if not fvg.is_mitigated:
+                        #     fvg.mitigation_time = candle.timestamp
+                        fvg.mitigation_time = candle.timestamp
                         fvg.is_touched = False
                         fvg.is_mitigated = True
                         fvg.is_swept = True
@@ -212,56 +223,59 @@ def update_fvg_status(
 
                         fvg.status = HTFFvgStatus.MITIGATED
                         # First interaction with the FVG
-                        if not fvg.is_mitigated:
-                            fvg.mitigation_time = candle.timestamp
+                        # if not fvg.is_mitigated:
+                        #     fvg.mitigation_time = candle.timestamp
+                        fvg.mitigation_time = candle.timestamp
                         fvg.is_touched = False
                         fvg.is_mitigated = True
                         fvg.is_swept = True
 
                         continue
 
-                # -------------------------------------------------
-                # If the FVG has already been touched/partially
-                # entered, allow a later candle to progress it.
-                # -------------------------------------------------
+                # # -------------------------------------------------
+                # # If the FVG has already been touched/partially
+                # # entered, allow a later candle to progress it.
+                # # -------------------------------------------------
 
-                if fvg.status in (
-                    HTFFvgStatus.TOUCHED,
-                    HTFFvgStatus.PARTIAL,
-                ):
+                # if fvg.status in (
+                #     HTFFvgStatus.TOUCHED,
+                #     HTFFvgStatus.PARTIAL,
+                # ):
 
-                    # ---------------------------------------------
-                    # Reached lower boundary
-                    # ---------------------------------------------
+                #     # ---------------------------------------------
+                #     # Reached lower boundary
+                #     # ---------------------------------------------
 
-                    if candle.low <= fvg.lower:
+                #     if candle.low <= fvg.lower:
 
-                        fvg.status = HTFFvgStatus.MITIGATED
-                        # First interaction with the FVG
-                        if not fvg.is_mitigated:
-                            fvg.mitigation_time = candle.timestamp
-                        fvg.is_touched = False
-                        fvg.is_mitigated = True
-                        fvg.is_swept = True
-                        continue
+                #         fvg.status = HTFFvgStatus.MITIGATED
+                #         # First interaction with the FVG
+                #         # if not fvg.is_mitigated:
+                #         #     fvg.mitigation_time = candle.timestamp
+                #         fvg.mitigation_time = candle.timestamp
+                #         fvg.is_touched = False
+                #         fvg.is_mitigated = True
+                #         fvg.is_swept = True
+                #         continue
 
-                    # ---------------------------------------------
-                    # Still inside FVG
-                    #
-                    # Ensure PARTIAL remains the state.
-                    # ---------------------------------------------
+                #     # ---------------------------------------------
+                #     # Still inside FVG
+                #     #
+                #     # Ensure PARTIAL remains the state.
+                #     # ---------------------------------------------
 
-                    if (
-                        fvg.lower < candle.low < fvg.upper
-                    ):
+                #     if (
+                #         fvg.lower < candle.low < fvg.upper
+                #     ):
 
-                        fvg.status = HTFFvgStatus.PARTIAL
-                        fvg.is_touched = False
-                        # First interaction with the FVG
-                        if not fvg.is_mitigated:
-                            fvg.mitigation_time = candle.timestamp
-                        fvg.is_mitigated = True
-                        fvg.is_swept = True
+                #         fvg.status = HTFFvgStatus.PARTIAL
+                #         fvg.is_touched = False
+                #         # First interaction with the FVG
+                #         # if not fvg.is_mitigated:
+                #         #     fvg.mitigation_time = candle.timestamp
+                #         fvg.mitigation_time = candle.timestamp
+                #         fvg.is_mitigated = True
+                #         fvg.is_swept = True
 
             # =================================================
             # BEARISH FVG
@@ -272,8 +286,15 @@ def update_fvg_status(
                 # -------------------------------------------------
                 # Previous candle completely BELOW the FVG
                 # -------------------------------------------------
+                previous_below = previous_candle.high < fvg.lower
+                # Previous candle overlaps the CISD
+                previous_interacted = (
+                    previous_candle.high >= fvg.lower
+                    and previous_candle.low <= fvg.upper
+                )
 
-                if previous_candle.high <= fvg.lower:
+                # if previous_candle.high <= fvg.lower:
+                if previous_below or previous_interacted:
 
                     # ---------------------------------------------
                     # Exact touch of lower boundary
@@ -283,8 +304,9 @@ def update_fvg_status(
 
                         fvg.status = HTFFvgStatus.TOUCHED
                         # First interaction with the FVG
-                        if not fvg.is_mitigated:
-                            fvg.mitigation_time = candle.timestamp
+                        # if not fvg.is_mitigated:
+                        #     fvg.mitigation_time = candle.timestamp
+                        fvg.mitigation_time = candle.timestamp
                         fvg.is_touched = True
                         fvg.is_mitigated = True
 
@@ -303,8 +325,9 @@ def update_fvg_status(
 
                         fvg.status = HTFFvgStatus.PARTIAL
                         # First interaction with the FVG
-                        if not fvg.is_mitigated:
-                            fvg.mitigation_time = candle.timestamp
+                        # if not fvg.is_mitigated:
+                        #     fvg.mitigation_time = candle.timestamp
+                        fvg.mitigation_time = candle.timestamp
                         fvg.is_touched = False
                         fvg.is_mitigated = True
                         fvg.is_swept = True
@@ -320,54 +343,57 @@ def update_fvg_status(
 
                         fvg.status = HTFFvgStatus.MITIGATED
                         # First interaction with the FVG
-                        if not fvg.is_mitigated:
-                            fvg.mitigation_time = candle.timestamp
+                        # if not fvg.is_mitigated:
+                        #     fvg.mitigation_time = candle.timestamp
+                        fvg.mitigation_time = candle.timestamp
                         fvg.is_touched = False
                         fvg.is_mitigated = True
                         fvg.is_swept = True
 
                         continue
 
-                # -------------------------------------------------
-                # Already touched / partially entered
-                # -------------------------------------------------
+                # # -------------------------------------------------
+                # # Already touched / partially entered
+                # # -------------------------------------------------
 
-                if fvg.status in (
-                    HTFFvgStatus.TOUCHED,
-                    HTFFvgStatus.PARTIAL,
-                ):
+                # if fvg.status in (
+                #     HTFFvgStatus.TOUCHED,
+                #     HTFFvgStatus.PARTIAL,
+                # ):
 
-                    # ---------------------------------------------
-                    # Reached upper boundary
-                    # ---------------------------------------------
+                #     # ---------------------------------------------
+                #     # Reached upper boundary
+                #     # ---------------------------------------------
 
-                    if candle.high >= fvg.upper:
+                #     if candle.high >= fvg.upper:
 
-                        fvg.status = HTFFvgStatus.MITIGATED
-                        # First interaction with the FVG
-                        if not fvg.is_mitigated:
-                            fvg.mitigation_time = candle.timestamp
-                        fvg.is_touched = False
-                        fvg.is_mitigated = True
-                        fvg.is_swept = True
+                #         fvg.status = HTFFvgStatus.MITIGATED
+                #         # First interaction with the FVG
+                #         # if not fvg.is_mitigated:
+                #         #     fvg.mitigation_time = candle.timestamp
+                #         fvg.mitigation_time = candle.timestamp
+                #         fvg.is_touched = False
+                #         fvg.is_mitigated = True
+                #         fvg.is_swept = True
 
-                        continue
+                #         continue
 
-                    # ---------------------------------------------
-                    # Still inside FVG
-                    # ---------------------------------------------
+                #     # ---------------------------------------------
+                #     # Still inside FVG
+                #     # ---------------------------------------------
 
-                    if (
-                        fvg.lower < candle.high < fvg.upper
-                    ):
+                #     if (
+                #         fvg.lower < candle.high < fvg.upper
+                #     ):
 
-                        fvg.status = HTFFvgStatus.PARTIAL
-                        fvg.is_touched = False
-                        # First interaction with the FVG
-                        if not fvg.is_mitigated:
-                            fvg.mitigation_time = candle.timestamp
-                        fvg.is_mitigated = True
-                        fvg.is_swept = True
+                #         fvg.status = HTFFvgStatus.PARTIAL
+                #         fvg.is_touched = False
+                #         # First interaction with the FVG
+                #         # if not fvg.is_mitigated:
+                #         #     fvg.mitigation_time = candle.timestamp
+                #         fvg.mitigation_time = candle.timestamp
+                #         fvg.is_mitigated = True
+                #         fvg.is_swept = True
 
     # =========================================================
     # HTF RECLAIM PROCESSING
@@ -417,7 +443,7 @@ def update_fvg_status(
 
         for candle in htf_candles:
 
-            if candle.timestamp <= fvg_confirmation_time:
+            if candle.timestamp < fvg_confirmation_time:
                 continue
 
             # -------------------------------------------------
@@ -430,9 +456,10 @@ def update_fvg_status(
                 if candle.close <= fvg.lower:
 
                     fvg.status = HTFFvgStatus.RECLAIMED
-                    if not fvg.is_mitigated:
-                        fvg.mitigation_time = candle.timestamp
-                        fvg.is_mitigated = True
+                    # if not fvg.is_mitigated:
+                    #     fvg.mitigation_time = candle.timestamp
+                    fvg.mitigation_time = candle.timestamp
+                    fvg.is_mitigated = True
                     fvg.is_touched = False
 
                     break
@@ -447,9 +474,10 @@ def update_fvg_status(
                 if candle.close >= fvg.upper:
 
                     fvg.status = HTFFvgStatus.RECLAIMED
-                    if not fvg.is_mitigated:
-                        fvg.mitigation_time = candle.timestamp
-                        fvg.is_mitigated = True
+                    # if not fvg.is_mitigated:
+                    #     fvg.mitigation_time = candle.timestamp
+                    fvg.mitigation_time = candle.timestamp
+                    fvg.is_mitigated = True
                     fvg.is_touched = False
 
                     break

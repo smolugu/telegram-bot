@@ -15,6 +15,8 @@ class HTFSwing:
 
     price: float
     close: float
+    upper: float
+    lower: float
     index: int
 
     timestamp: datetime

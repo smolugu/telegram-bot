@@ -16,6 +16,13 @@ class AuctionPhaseEnums(str, Enum):
     DISTRIBUTION = "distribution"
     COMPLETE = "complete"
 
+class MarketPhaseEnums(str, Enum):
+    COMPRESSION = "waiting"
+    DECOMPRESSION = "early expansion"
+    BULLISH_EXPANSION = "bullish expansion"
+    BEARISH_EXPANSION = "bearish expansion"
+    
+
 class StructurePhaseEnums(str, Enum):
     COMPRESSION = "compression"
     MIGRATION = "migration"

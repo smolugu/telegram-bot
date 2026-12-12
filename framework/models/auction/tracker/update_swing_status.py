@@ -52,7 +52,7 @@ def update_swing_status(
         # ---------------------------------------------------------
 
         if swing.status in (
-            HTFSwingStatus.SWEPT,
+            # HTFSwingStatus.SWEPT,
             HTFSwingStatus.RECLAIMED,
         ):
             continue
@@ -100,7 +100,7 @@ def update_swing_status(
             candle = ltf_candles[i]
 
             # Ignore candles before the swing was confirmed
-            if candle.timestamp <= swing_confirmation_time:
+            if candle.timestamp < swing_confirmation_time:
                 continue
 
             # -----------------------------------------------------
@@ -129,20 +129,34 @@ def update_swing_status(
                 #
                 # -> SWEPT
                 # -------------------------------------------------
+                previous_below = previous_candle.high < swing.lower
+                previous_interacted = (
+                    previous_candle.high >= swing.lower
+                    and previous_candle.low <= swing.upper
+                )
 
-                if previous_candle.high <= swing.price:
+                # if previous_candle.high <= swing.lower:
+                if previous_below or previous_interacted:
 
                     # ---------------------------------------------
-                    # Exact touch
+                    # Mitigated - swing close to swing price (high/low or middle candle wick)
                     # ---------------------------------------------
-
-                    if candle.high == swing.price:
-
+                    if candle.high == swing.close:
                         swing.status = HTFSwingStatus.TOUCHED
                         swing.mitigation_time = candle.timestamp
                         swing.is_touched = True
                         swing.is_mitigated = True
 
+                        # Do NOT mark swept.
+                        # Continue looking for a future sweep.
+                        continue
+
+                    elif candle.high > swing.close and candle.high <= swing.price:
+
+                        swing.status = HTFSwingStatus.MITIGATED
+                        swing.mitigation_time = candle.timestamp
+                        swing.is_touched = False
+                        swing.is_mitigated = True
                         # Do NOT mark swept.
                         # Continue looking for a future sweep.
                         continue
@@ -187,18 +201,37 @@ def update_swing_status(
                 #
                 # -> SWEPT
                 # -------------------------------------------------
+                previous_above = previous_candle.low > swing.upper
+                previous_interacted = (
+                    previous_candle.low <= swing.upper
+                    and previous_candle.high >= swing.lower
+                )
 
-                if previous_candle.low >= swing.price:
+                # if previous_candle.low >= swing.close:
+                if previous_above or previous_interacted:
+
+                    # ---------------------------------------------
+                    # Mitigated - swing close to swing price (high/low or middle candle wick)
+                    # ---------------------------------------------
+                    if candle.low == swing.close:
+                        swing.status = HTFSwingStatus.TOUCHED
+                        swing.mitigation_time = candle.timestamp
+                        swing.is_touched = True
+                        swing.is_mitigated = True
+
+                        # Do NOT mark swept.
+                        # Continue looking for a future sweep.
+                        continue
 
                     # ---------------------------------------------
                     # Exact touch
                     # ---------------------------------------------
 
-                    if candle.low == swing.price:
+                    elif candle.low < swing.close and candle.low >= swing.price:
 
-                        swing.status = HTFSwingStatus.TOUCHED
+                        swing.status = HTFSwingStatus.MITIGATED
                         swing.mitigation_time = candle.timestamp
-                        swing.is_touched = True
+                        swing.is_touched = False
                         swing.is_mitigated = True
 
                         # Do NOT mark swept.
@@ -226,7 +259,7 @@ def update_swing_status(
 
             # Don't evaluate the confirmation candle itself
             # or anything before the swing becomes confirmed.
-            if htf_candle.timestamp <= swing_confirmation_time:
+            if htf_candle.timestamp < swing_confirmation_time:
                 continue
 
             # BUY-SIDE / HIGH SWING
@@ -234,6 +267,7 @@ def update_swing_status(
 
                 if htf_candle.close > swing.price:
                     swing.status = HTFSwingStatus.RECLAIMED
+                    
                     if swing.timeframe == "1h":
                         swing.reclaim_time = htf_candle.timestamp + timedelta(hours=1)
 

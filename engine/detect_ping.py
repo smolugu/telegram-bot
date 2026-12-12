@@ -20,11 +20,11 @@ from helpers.liquidity_levels import add_1am_ob_mitigation_levels, add_8am_ib_fv
 from helpers.sessions import in_session
 from helpers.swing_points import get_valid_swings
 from helpers.time_windows import get_active_window, is_blocked_time
-from logs.log_candidates import log_auction_status
+from logs.log_candidates import log_auction_status, log_test_initialize
 from modules.imbalance_detector import detect_3m_imbalance_inside_ob_candle, detect_9am_fvg
 from modules.ob_detector import detect_30m_order_block
 from modules.smt_detector import detect_30m_swing_smt, detect_4h_smt, detect_7h_smt, detect_bearish_smt_key_levels, detect_bullish_smt_key_levels, detect_current_4h_smt, detect_current_7h_smt, detect_current_day_smt, detect_daily_smt, detect_daily_smt_precise, detect_htf_smt_liquidity, detect_htf_smt_precise, detect_short_term_smt, summary_smt, update_smt_context
-from modules.sweep_detector import detect_30m_and_key_level_sweep, detect_key_liquidity_sweep, update_sweep_info
+from modules.sweep_detector import detect_30m_and_key_level_sweep, detect_key_liquidity_sweep, update_sweep_info, validate_candidate_sweep
 
 def update_weekly_1h_structure_abs(nq_weekly_state, nq_weekly_1h_candles, es_weekly_state, es_weekly_1h_candles, current_30m_start_utc):
     nq_weekly_state = update_weekly_1h_structure(nq_weekly_state, nq_weekly_1h_candles)
@@ -93,6 +93,7 @@ def detect_ping(
             runtime=runtime,
             weekday=dt.weekday(),
         )
+        log_test_initialize({"logging": ""})
         # update runtime state
     # ============================
     # code to run in every 30m loop
@@ -239,6 +240,9 @@ def detect_ping(
             end=last_closed_nq.timestamp.astimezone(timezone.utc),
         )
         update_weekly_1h_structure_abs(nq_weekly_state = runtime.nq_weekly_state, nq_weekly_1h_candles=nq_weekly_1h_candles, es_weekly_state=runtime.es_weekly_state, es_weekly_1h_candles=es_weekly_1h_candles, current_30m_start_utc=current_30m_start_utc)
+        if dt_current.hour >=2 and dt_current.hour < 10:
+            runtime.es_london_market_context.update_market_phase(runtime.es_weekly_state, last_closed_nq.timestamp)
+            runtime.nq_london_market_context.update_market_phase(runtime.nq_weekly_state, last_closed_nq.timestamp)
 
     # if i >= 3:
     
@@ -399,7 +403,16 @@ def detect_ping(
         update_sweep_info(runtime.es_buy_candidate, last_40_candles_3_es, last_closed_es, previous_es_30m_candle)
     if runtime.es_sell_candidate.active and runtime.es_sell_candidate.check_breakout_rejection:
         update_sweep_info(runtime.es_sell_candidate, last_40_candles_3_es, last_closed_es, previous_es_30m_candle)
-            
+
+    # check for validity of active candidates
+    if runtime.nq_buy_candidate.active:
+        validate_candidate_sweep(runtime.nq_buy_candidate, last_closed_nq)
+    if runtime.nq_sell_candidate.active:
+        validate_candidate_sweep(runtime.nq_sell_candidate, last_closed_nq)
+    if runtime.es_buy_candidate.active:
+        validate_candidate_sweep(runtime.es_buy_candidate, last_closed_es)
+    if runtime.es_sell_candidate.active:
+        validate_candidate_sweep(runtime.es_sell_candidate, last_closed_es)
     # invalidate failed candidates
     # invalidate of ob is confirmed
     # disabling resetting of candidates as there can be multiple sweeps before a 
@@ -1411,6 +1424,24 @@ def detect_ping(
     if (runtime.es_sell_candidate.sweep_and_ob_confirmed or runtime.es_sell_candidate.ob_confirmed):
         runtime.es_sell_candidate.final_ob_confirmed = True
 
+    if runtime.es_sell_candidate.final_ob_confirmed and runtime.es_sell_candidate.sweep_timestamp is None:
+        if not runtime.nq_sell_candidate.final_ob_confirmed:
+            print("ES no sweep and OB confirmed but NQ ob not confirmed. resetting ES sell candidate")
+            runtime.es_sell_candidate.reset()
+    if runtime.es_buy_candidate.final_ob_confirmed and runtime.es_buy_candidate.sweep_timestamp is None:
+        if not runtime.nq_buy_candidate.final_ob_confirmed:
+            print("ES no sweep and OB confirmed but NQ ob not confirmed. resetting ES buy candidate")
+            runtime.es_buy_candidate.reset()
+    if runtime.nq_sell_candidate.final_ob_confirmed and runtime.nq_sell_candidate.sweep_timestamp is None:
+            if not runtime.es_sell_candidate.final_ob_confirmed:
+                print("NQ no sweep and OB confirmed but ES ob not confirmed. resetting NQ sell candidate")
+                runtime.nq_sell_candidate.reset()
+    if runtime.nq_buy_candidate.final_ob_confirmed and runtime.nq_buy_candidate.sweep_timestamp is None:
+        if not runtime.es_buy_candidate.final_ob_confirmed:
+            print("NQ no sweep and OB confirmed but ES ob not confirmed. resetting NQ buy candidate")
+            runtime.nq_buy_candidate.reset()
+    
+    
     # we can continue if no OBs found for active candidates
     should_continue = False
     if (runtime.nq_buy_candidate.active and not runtime.nq_buy_candidate.final_ob_confirmed) and (runtime.es_buy_candidate.active and not runtime.es_buy_candidate.final_ob_confirmed) and (runtime.nq_sell_candidate.active and not runtime.nq_sell_candidate.final_ob_confirmed) and (runtime.es_sell_candidate.active and not runtime.es_sell_candidate.final_ob_confirmed):

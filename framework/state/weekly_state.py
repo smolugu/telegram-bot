@@ -209,6 +209,37 @@ def build_weekly_state(
     return weekly_state
 
 
+
+def get_latest_weekly_fvg(weekly_state):
+    bullish_fvgs = weekly_state.get("active_bullish_fvgs", [])
+    bearish_fvgs = weekly_state.get("active_bearish_fvgs", [])
+
+    latest_bullish = max(
+        bullish_fvgs,
+        key=lambda fvg: fvg["timestamp"],
+        default=None
+    )
+
+    latest_bearish = max(
+        bearish_fvgs,
+        key=lambda fvg: fvg["timestamp"],
+        default=None
+    )
+
+    if latest_bullish is None and latest_bearish is None:
+        return None
+
+    if latest_bullish is None:
+        return {"type": "bearish_fvg", "fvg": latest_bearish}
+
+    if latest_bearish is None:
+        return {"type": "bullish_fvg", "fvg": latest_bullish}
+
+    if latest_bullish["timestamp"] > latest_bearish["timestamp"]:
+        return {"type": "bullish_fvg", "fvg": latest_bullish}
+
+    return {"type": "bearish_fvg", "fvg": latest_bearish}
+
 def update_weekly_1h_structure(
     weekly_state,
     candles_1h,
@@ -270,9 +301,9 @@ def update_weekly_1h_structure(
     
     current_price = candles_1h[-1].close
     last_closed = candles_1h[-1]
-    # print("===========================")
-    # print("last_closed: ", last_closed)
-    # print("===========================")
+    print("===========================")
+    print("last_closed: ", last_closed)
+    print("===========================")
 
     #
     # Weekly Open Location
@@ -282,7 +313,7 @@ def update_weekly_1h_structure(
         weekly_state["price_location"] = "above"
     else:
         weekly_state["price_location"] = "below"
-
+    print("weekly price loc: ", weekly_state["price_location"])
     # --------------------------------------------------
     # Detect Bullish CISD
     # --------------------------------------------------
@@ -308,7 +339,7 @@ def update_weekly_1h_structure(
             "target_level": cisd_level
         }
 
-        # print("Bullish CISD detected:", bullish_cisd)
+        print("Bullish CISD detected:", bullish_cisd)
 
         # First bullish CISD = anchor
         if weekly_state["bullish_cisd"] is None:
@@ -319,10 +350,10 @@ def update_weekly_1h_structure(
                 bullish_cisd
             )
 
-            # print(
-            #     "Weekly Bullish CISD anchor formed:",
-            #     weekly_state["bullish_cisd"]
-            # )
+            print(
+                "Weekly Bullish CISD anchor formed:",
+                weekly_state["bullish_cisd"]
+            )
 
         else:
 
@@ -333,10 +364,10 @@ def update_weekly_1h_structure(
 
             weekly_state["new_bullish_cisd"] = bullish_cisd
 
-            # print(
-            #     "Weekly New Bullish CISD formed:",
-            #     weekly_state["new_bullish_cisd"]
-            # )
+            print(
+                "Weekly New Bullish CISD formed:",
+                weekly_state["new_bullish_cisd"]
+            )
 
     # --------------------------------------------------
     # Detect Bearish CISD
@@ -363,7 +394,7 @@ def update_weekly_1h_structure(
             "target_level": cisd_level
         }
 
-        # print("Bearish CISD detected:", bearish_cisd)
+        print("Bearish CISD detected:", bearish_cisd)
 
         # First bearish CISD = anchor
         if weekly_state["bearish_cisd"] is None:
@@ -374,10 +405,10 @@ def update_weekly_1h_structure(
                 bearish_cisd
             )
 
-            # print(
-            #     "Weekly Bearish CISD anchor formed:",
-            #     weekly_state["bearish_cisd"]
-            # )
+            print(
+                "Weekly Bearish CISD anchor formed:",
+                weekly_state["bearish_cisd"]
+            )
 
         else:
 
@@ -388,10 +419,10 @@ def update_weekly_1h_structure(
 
             weekly_state["new_bearish_cisd"] = bearish_cisd
 
-            # print(
-            #     "Weekly New Bearish CISD formed:",
-            #     weekly_state["new_bearish_cisd"]
-            # )
+            print(
+                "Weekly New Bearish CISD formed:",
+                weekly_state["new_bearish_cisd"]
+            )
 
 
 
@@ -412,7 +443,7 @@ def update_weekly_1h_structure(
 
     if bullish_fvg is not None:
 
-        # print("Fresh bullish FVG detected")
+        print("Fresh bullish FVG detected")
 
         # First bullish FVG = anchor
         if weekly_state["bullish_fvg"] is None:
@@ -423,10 +454,10 @@ def update_weekly_1h_structure(
                 bullish_fvg
             )
 
-            # print(
-            #     "Weekly Bullish FVG anchor formed:",
-            #     weekly_state["bullish_fvg"]
-            # )
+            print(
+                "Weekly Bullish FVG anchor formed:",
+                weekly_state["bullish_fvg"]
+            )
 
         else:
 
@@ -437,10 +468,10 @@ def update_weekly_1h_structure(
 
             weekly_state["new_bullish_fvg"] = bullish_fvg
 
-            # print(
-            #     "Weekly New Bullish FVG formed:",
-            #     weekly_state["new_bullish_fvg"]
-            # )
+            print(
+                "Weekly New Bullish FVG formed:",
+                weekly_state["new_bullish_fvg"]
+            )
 
     # --------------------------------------------------
     # Store Bearish FVG
@@ -448,7 +479,7 @@ def update_weekly_1h_structure(
 
     if bearish_fvg is not None:
 
-        # print("Fresh bearish FVG detected")
+        print("Fresh bearish FVG detected")
 
         # First bearish FVG = anchor
         if weekly_state["bearish_fvg"] is None:
@@ -459,10 +490,10 @@ def update_weekly_1h_structure(
                 bearish_fvg
             )
 
-            # print(
-            #     "Weekly Bearish FVG anchor formed:",
-            #     weekly_state["bearish_fvg"]
-            # )
+            print(
+                "Weekly Bearish FVG anchor formed:",
+                weekly_state["bearish_fvg"]
+            )
 
         else:
 
@@ -473,10 +504,10 @@ def update_weekly_1h_structure(
 
             weekly_state["new_bearish_fvg"] = bearish_fvg
 
-            # print(
-            #     "Weekly New Bearish FVG formed:",
-            #     weekly_state["new_bearish_fvg"]
-            # )
+            print(
+                "Weekly New Bearish FVG formed:",
+                weekly_state["new_bearish_fvg"]
+            )
 
     # ==================================================
     # INVALIDATE / RECLAIM CISDs
@@ -492,10 +523,10 @@ def update_weekly_1h_structure(
 
         if last_closed.close < cisd["invalidate_below"]:
 
-            # print(
-            #     "Bullish CISD invalidated:",
-            #     cisd
-            # )
+            print(
+                "Bullish CISD invalidated:",
+                cisd
+            )
 
             bullish_cisds.remove(cisd)
 
@@ -535,10 +566,10 @@ def update_weekly_1h_structure(
 
         if last_closed.close > cisd["invalidate_above"]:
 
-            # print(
-            #     "Bearish CISD invalidated:",
-            #     cisd
-            # )
+            print(
+                "Bearish CISD invalidated:",
+                cisd
+            )
 
             bearish_cisds.remove(cisd)
 
@@ -588,10 +619,10 @@ def update_weekly_1h_structure(
             and fvg["state"] != "reclaimed"
         ):
 
-            # print(
-            #     "Weekly Bullish FVG reclaimed:",
-            #     fvg
-            # )
+            print(
+                "Weekly Bullish FVG reclaimed:",
+                fvg
+            )
 
             fvg["state"] = "reclaimed"
 
@@ -619,10 +650,10 @@ def update_weekly_1h_structure(
             weekly_state["rocket"]["status"] = True
             weekly_state["rocket"]["time"] = last_closed.timestamp
 
-            # print(
-            #     "Weekly Bullish FVG mitigated:",
-            #     fvg
-            # )
+            print(
+                "Weekly Bullish FVG mitigated:",
+                fvg
+            )
 
     # Determine latest surviving bullish FVG
     if weekly_state["bullish_fvg"] is not None:
@@ -663,10 +694,10 @@ def update_weekly_1h_structure(
             and fvg["state"] != "reclaimed"
         ):
 
-            # print(
-            #     "Weekly Bearish FVG reclaimed:",
-            #     fvg
-            # )
+            print(
+                "Weekly Bearish FVG reclaimed:",
+                fvg
+            )
 
             fvg["state"] = "reclaimed"
 
@@ -693,10 +724,10 @@ def update_weekly_1h_structure(
             weekly_state["flush"]["status"] = True
             weekly_state["flush"]["time"] = last_closed.timestamp
 
-            # print(
-            #     "Weekly Bearish FVG mitigated:",
-            #     fvg
-            # )
+            print(
+                "Weekly Bearish FVG mitigated:",
+                fvg
+            )
 
     # Determine latest surviving bearish FVG
     if weekly_state["bearish_fvg"] is not None:
@@ -765,6 +796,14 @@ def update_weekly_1h_structure(
         bearish_cisd_exists
         or bearish_fvg_exists
     )
+    latest_fvg = get_latest_weekly_fvg(weekly_state)
+
+    if latest_fvg:
+        print("Latest FVG type:", latest_fvg["type"])
+        print("FVG details:", latest_fvg["fvg"])
+    latest_fvg_type = latest_fvg["type"] if latest_fvg else None
+    latest_bullish_fvg = latest_fvg_type == "bullish_fvg"
+    latest_bearish_fvg = latest_fvg_type == "bearish_fvg"
 
     
     # ------------------------------------------------------------
@@ -779,16 +818,21 @@ def update_weekly_1h_structure(
     # ------------------------------------------------------------
 
     if weekly_state["price_location"] == "below":
-
-        if bullish_structure:
-
-            if weekly_state["new_bullish_cisd"] is not None:
-                weekly_state["bias"] = WeeklyBiasEnums.BULLISH
-                weekly_state["bias_reason"] = (
-                    "Bullish CISD and FVG formed below weekly open with "
-                    "additional new cisd formed "
-                    "while bearish structure remains."
-                )
+        if latest_bullish_fvg:
+            if bullish_structure:
+                if weekly_state["new_bullish_cisd"] is not None or weekly_state["new_bullish_fvg"] is not None:
+                    weekly_state["bias"] = WeeklyBiasEnums.BULLISH
+                    weekly_state["bias_reason"] = (
+                        "Bullish CISD and FVG formed below weekly open with "
+                        "additional new cisd or fvg formed "
+                        "while bearish structure remains."
+                    )
+                else:
+                    weekly_state["bias"] = WeeklyBiasEnums.NEUTRAL_BULLISH
+                    weekly_state["bias_reason"] = (
+                        "Bullish CISD and FVG formed below weekly open "
+                        "without additional FVG or CISD."
+                    )
 
             elif bearish_structure_exists:
                 weekly_state["bias"] = WeeklyBiasEnums.NEUTRAL_BULLISH
@@ -796,30 +840,24 @@ def update_weekly_1h_structure(
                     "Bullish CISD and FVG formed below weekly open "
                     "while bearish structure remains."
                 )
-
             else:
                 weekly_state["bias"] = WeeklyBiasEnums.BULLISH
                 weekly_state["bias_reason"] = (
                     "Bullish CISD and FVG formed below weekly open "
                     "with no bearish structure remaining."
                 )
-        elif bearish_structure_exists:
-
+        elif latest_bearish_fvg:
             weekly_state["bias"] = WeeklyBiasEnums.BEARISH
             weekly_state["bias_reason"] = (
-                "Price is below weekly open with bearish structure "
-                "and no complete bullish structure."
-            )
-
+                "Bearish structure with latest bearish fvg "
+                "while remaining below weekly open"
+            )     
         else:
-
             weekly_state["bias"] = WeeklyBiasEnums.NEUTRAL
             weekly_state["bias_reason"] = (
-                "Price is below weekly open with no bullish or bearish "
-                "structure."
+                "No active bullish or bearish FVG available "
+                "to establish weekly bias."
             )
-
-
     # ------------------------------------------------------------
     # ABOVE WEEKLY OPEN
     # ------------------------------------------------------------
@@ -830,46 +868,47 @@ def update_weekly_1h_structure(
     #   Bullish structure     -> neutral_bearish
     #
     # ------------------------------------------------------------
-
     elif weekly_state["price_location"] == "above":
+        if latest_bearish_fvg:
+            if bearish_structure:
+                if weekly_state["new_bearish_cisd"] is not None or weekly_state["new_bearish_fvg"] is not None:
+                    weekly_state["bias"] = WeeklyBiasEnums.BEARISH
+                    weekly_state["bias_reason"] = (
+                        "Bearish CISD and FVG formed above weekly open with "
+                        "additional new cisd or fvg formed "
+                        "while bullish structure remains."
+                    )
+                else:
+                    weekly_state["bias"] = WeeklyBiasEnums.NEUTRAL_BEARISH
+                    weekly_state["bias_reason"] = (
+                        "Bearish CISD and FVG formed above weekly open "
+                        "without additional FVG or CISD."
+                    )
 
-        if bearish_structure:
-
-            if weekly_state["new_bearish_cisd"] is not None:
-                weekly_state["bias"] = WeeklyBiasEnums.BEARISH
-                weekly_state["bias_reason"] = (
-                    "Bearish CISD and FVG formed above weekly open with "
-                    "additional new bearish cisd formed "
-                    "while bullish structure remains."
-                )
             elif bullish_structure_exists:
                 weekly_state["bias"] = WeeklyBiasEnums.NEUTRAL_BEARISH
                 weekly_state["bias_reason"] = (
                     "Bearish CISD and FVG formed above weekly open "
                     "while bullish structure remains."
                 )
-
             else:
                 weekly_state["bias"] = WeeklyBiasEnums.BEARISH
                 weekly_state["bias_reason"] = (
                     "Bearish CISD and FVG formed above weekly open "
                     "with no bullish structure remaining."
                 )
-
-        elif bullish_structure_exists:
-
+        
+        elif latest_bullish_fvg:
             weekly_state["bias"] = WeeklyBiasEnums.BULLISH
             weekly_state["bias_reason"] = (
-                "Price is above weekly open with bullish structure "
-                "and no complete bearish structure."
-            )
-
+                "Bullish structure with latest bearish fvg "
+                "while remaining above weekly open"
+            )     
         else:
-
             weekly_state["bias"] = WeeklyBiasEnums.NEUTRAL
             weekly_state["bias_reason"] = (
-                "Price is above weekly open with no bullish or bearish "
-                "structure."
+                "No active bullish or bearish FVG available "
+                "to establish weekly bias."
             )
 
     else:

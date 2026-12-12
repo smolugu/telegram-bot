@@ -278,7 +278,7 @@ def main():
 
         # start ping flow and initialize state
         ping_start_time = datetime.now(timezone.utc)
-        trading_day = date(2026, 11, 2)
+        trading_day = date(2026, 10, 27)
         ny_tz = ZoneInfo("America/New_York")
 
         ping_start_time = datetime.combine(

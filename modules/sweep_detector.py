@@ -572,6 +572,18 @@ def detect_30m_and_key_level_sweep(instrument, valid_swing_highs, valid_swing_lo
 
     return sweep_highs_info, sweep_lows_info
 
+def validate_candidate_sweep(candidate, last_closed_candle):
+    
+    if candidate.side == "sell_side":
+        if last_closed_candle.close < candidate.sweep_level:
+            print("invalidating nq buy candidate as last closed candle close is above sweep level")
+            candidate.reset()
+    elif candidate.side == "buy_side":
+        if last_closed_candle.close > candidate.sweep_level:
+            print("invalidating nq sell candidate as last closed candle close is below sweep level")
+            candidate.reset()
+    
+    return False
 def update_sweep_info(candidate, candles_3m, last_closed_candle, breakout_candle):
     # 1. breakout rejection check
     # 2. sweep extreme check

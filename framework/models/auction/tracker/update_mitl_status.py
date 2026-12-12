@@ -25,7 +25,7 @@ def update_mitl_status(
         # -----------------------------------------------------
         for candle in candles:
 
-            if candle.timestamp <= mitl.confirmation_time:
+            if candle.timestamp < mitl.confirmation_time:
                 continue
 
             if mitl.is_buy_side:
@@ -53,7 +53,7 @@ def update_mitl_status(
         # -----------------------------------------------------
         for htf_candle in htf_candles:
 
-            if htf_candle.timestamp <= mitl.confirmation_time:
+            if htf_candle.timestamp < mitl.confirmation_time:
                 continue
 
             if mitl.is_buy_side:

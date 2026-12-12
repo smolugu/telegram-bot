@@ -1,4 +1,8 @@
-from helpers.enums import AuctionPhaseEnums, GroupEnums, StructurePhaseEnums
+from datetime import datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
+from framework.state.weekly_state import get_latest_weekly_fvg
+from helpers.enums import AuctionPhaseEnums, GroupEnums, MarketPhaseEnums, StructurePhaseEnums
 
 
 class LondonMarketContext:
@@ -149,7 +153,7 @@ class LondonMarketContext:
             self.structure["group"] = GroupEnums.COMPRESSION
             self.structure["structure_phase"] = StructurePhaseEnums.COMPRESSION
             self.structure["category"]= "compression"
-            self.structure["market_phase"]= "compression"
+            self.structure["market_phase"]= MarketPhaseEnums.COMPRESSION
             self.structure["is_compression"]= True
             self.structure["ib_relationship"] = "inside"
             self.structure["compression"] = True
@@ -169,7 +173,7 @@ class LondonMarketContext:
             self.structure["name"] = "decompression"
             self.structure["group"] = GroupEnums.DECOMPRESSION
             self.structure["category"]= "decompression"
-            self.structure["market_phase"] = "decompression"
+            self.structure["market_phase"] = MarketPhaseEnums.DECOMPRESSION
             self.structure["structure_phase"] = StructurePhaseEnums.MIGRATION
             self.structure["auction_phase"] = AuctionPhaseEnums.EARLY_EXPANSION
             self.structure["compression"] = False
@@ -400,6 +404,56 @@ class LondonMarketContext:
         self.update_phase()
         self.update_compression_state(levels)
         # self.update_pattern()
+
+    def update_market_phase(self, weekly_state, last_closed_timestamp):
+        print("updating market context")
+        latest_fvg = get_latest_weekly_fvg(weekly_state)
+
+        if latest_fvg is None:
+            print("no latest fvg")
+            return
+
+        fvg = latest_fvg["fvg"]
+        fvg_timestamp = fvg["timestamp"] + timedelta(minutes=60)
+        print("fvg_timestamp: ", fvg_timestamp)
+        ny_tz = ZoneInfo("America/New_York")
+        
+        # Ensure timestamp is in New York time
+        if fvg_timestamp.tzinfo is None:
+            raise ValueError("FVG timestamp must be timezone-aware")
+
+        fvg_timestamp = fvg_timestamp.astimezone(ny_tz)
+        # now = datetime.now(ny_tz)
+        print("fvg_date: ", fvg_timestamp.date())
+        print("now date: ", last_closed_timestamp.date())
+        # FVG must be formed today, at or after 2 AM
+        print("fvg >2 : ", fvg_timestamp.time() >= time(2, 0))
+        if not (
+            fvg_timestamp.date() == last_closed_timestamp.date() and 
+            fvg_timestamp.time() >= time(2, 0)
+        ):
+            print("fvg not after 2")
+            return
+
+        if self.structure["name"] == "decompression":
+            if latest_fvg["type"] == "bullish_fvg":
+                print("xaa")
+                self.structure["market_phase"] = MarketPhaseEnums.BULLISH_EXPANSION
+
+            elif latest_fvg["type"] == "bearish_fvg":
+                print("xbb")
+                self.structure["market_phase"] = MarketPhaseEnums.BEARISH_EXPANSION
+        
+        if self.structure["name"] == "compression":
+            if self.structure["compression_state"]["compression_partially_resolved"]:
+                if latest_fvg["type"] == "bullish_fvg":
+                    print("xaa 1")
+                    self.structure["market_phase"] = MarketPhaseEnums.BULLISH_EXPANSION
+    
+                elif latest_fvg["type"] == "bearish_fvg":
+                    print("xbb 1")
+                    self.structure["market_phase"] = MarketPhaseEnums.BEARISH_EXPANSION
+
 
     
     # =========================================

@@ -21,7 +21,7 @@ def detect_htf_cisd(
         # Close above the high of the last bearish candle.
         if (
             last_bearish is not None
-            and curr.close > last_bearish.open
+            and curr.close > last_bearish.high
         ):
             cisds.append(
                 HTFCISD(
@@ -31,7 +31,7 @@ def detect_htf_cisd(
                     lower=min(last_bearish.close, curr.open),
                     upper_wick=last_bearish.high,
                     lower_wick=last_bearish.low,
-                    price=last_bearish.open,
+                    price=last_bearish.high,
                     is_bullish=True,
                     is_buy_side=False,
                 )
@@ -42,7 +42,7 @@ def detect_htf_cisd(
         # Close below the low of the last bullish candle.
         elif (
             last_bullish is not None
-            and curr.close < last_bullish.open
+            and curr.close < last_bullish.low
         ):
             cisds.append(
                 HTFCISD(
@@ -52,7 +52,7 @@ def detect_htf_cisd(
                     lower=last_bullish.open,
                     upper_wick=last_bullish.high,
                     lower_wick=last_bullish.low,
-                    price=last_bullish.open,
+                    price=last_bullish.low,
                     is_bullish=False,
                     is_buy_side=True
                 )
