@@ -854,8 +854,8 @@ def detect_ping(
         # print("compression data nq pre update: ", is_compression_nq, compression_range_nq, compression_sweep_data_nq, compression_state_nq)
         # print("compression data es pre update: ", is_compression_es, compression_range_es, compression_sweep_data_es, compression_state_es)
         # update compression state
-        runtime.nq_ny_market_context.update_compression_state(runtime.liquidity_nq)
-        runtime.es_ny_market_context.update_compression_state(runtime.liquidity_es)
+        runtime.nq_ny_market_context.update_compression_state(last_closed_nq, runtime.liquidity_nq)
+        runtime.es_ny_market_context.update_compression_state(last_closed_es, runtime.liquidity_es)
 
         # fetch compression data
         is_compression_nq, compression_range_nq, compression_sweep_data_nq, compression_state_nq = runtime.nq_ny_market_context.get_compression_data()

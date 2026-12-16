@@ -62,12 +62,13 @@ class NewYorkMarketContext:
                 "first_sweep": None,      # "high" | "low"
                 "second_sweep": None,     # "high" | "low"
                 "compression_resolved": False,
+                "equilibrium_resolved": False,
                 "is_fresh_compression_resolution": False,
                 "compression_partially_resolved": False,
             },
             "compression_high": None,
             "compression_low": None,
-            "compressison_ce": None,
+            "compression_ce": None,
             "range_high": None,
             "range_low": None,
             "range_ce": None,
@@ -724,7 +725,13 @@ class NewYorkMarketContext:
     # =========================================
     # 7. Compression state
     # =========================================
-    def update_compression_state(self, liquidity_level):
+    def update_compression_state(self, candle, liquidity_level):
+        # mitigation of equlibrium level
+        if not self.structure["compression_state"]["equilibrium_resolved"]:
+
+            if candle.low <= self.structure["compression_ce"] <= candle.high:
+                self.structure["compression_state"]["equilibrium_resolved"] = True
+                
         # if the last closed candle sweeps both sides, we need which one swept first
         if liquidity_level["cr8am_high"]["swept"] and not liquidity_level["cr8am_low"]["swept"]:
             self.structure["compression_state"]["first_sweep"] = "high"
@@ -753,4 +760,5 @@ class NewYorkMarketContext:
         is_compression = self.structure["is_compression"] or self.phase == "recompression"
         compression_range["high"] = self.structure["compression_high"]
         compression_range["low"] = self.structure["compression_low"]
+        compression_range["ce"] = self.structure["compression_ce"]
         return is_compression, compression_range, self.sweep, self.structure["compression_state"]

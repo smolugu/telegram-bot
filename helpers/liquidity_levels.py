@@ -7,10 +7,12 @@ def update_compression_range_levels(liquidity_levels, compression_range, session
     if session == "1AM" and liquidity_levels["cr1am_high"]["price"] is None:
         liquidity_levels["cr1am_high"]["price"] = compression_range["high"]
         liquidity_levels["cr1am_low"]["price"] = compression_range["low"]
+        liquidity_levels["cr1am_eq"]["price"] = (compression_range["high"] + compression_range["low"])/2
         print("cr1am_high: ", liquidity_levels["cr1am_high"]["price"]) 
     elif session == "8AM" and liquidity_levels["cr8am_high"]["price"] is None:
         liquidity_levels["cr8am_high"]["price"] = compression_range["high"]
         liquidity_levels["cr8am_low"]["price"] = compression_range["low"]
+        liquidity_levels["cr8am_eq"]["price"] = (compression_range["high"] + compression_range["low"])/2
 
 def add_ob_mitigation_level(liquidity_levels, ob_level, session, side):
     if side == "sell_side" and session == "8AM":
@@ -145,7 +147,7 @@ def reset_liquidity():
 
         "cr8am_high": {"name": "cr8am_high", "price": None, "side": "buy_side", "swept": False, "timestamp": None},
         "cr8am_low": {"name": "cr8am_low", "price": None, "side": "sell_side", "swept": False, "timestamp": None},
-
+        
         "mr1am_mtl_high": {"name": "mr1am_mtl_high", "price": None, "side": "buy_side", "swept": False, "timestamp": None},
         "mr1am_mtl_low": {"name": "mr1am_mtl_low", "price": None, "side": "sell_side", "swept": False, "timestamp": None},
 

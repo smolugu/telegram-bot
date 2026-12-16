@@ -47,7 +47,7 @@ class LondonMarketContext:
             },
             "compression_high": None,
             "compression_low": None,
-            "compressison_ce": None,
+            "compression_ce": None,
             "range_high": None,
             "range_low": None,
             "range_ce": None,

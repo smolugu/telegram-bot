@@ -183,139 +183,147 @@ def validate_sweeps(
         sweep_rejected_lows = True
         caution_lows = False
         is_compression, compression_range, compression_sweep_data, compression_state = ny_market_context.get_compression_data()
-        # =================
-        # sweep highs block
-        # =================
-        # here, compression is resoled on one end or price is still in compression zone
-        # we are only considering price when still in compression zone
-        # actually it should be compression is not resolved on both sides or on one side
-        print("compression_state: ", compression_state, "| instrument: ", instrument)
-        # compression should be atleast partially resolved
-        if (sweep_highs or sweep_highs_key_level) and (compression_state["compression_partially_resolved"]):
-            print("SV - Sweep highs 101:")
-            swept_level = (
-                max(sweep_highs["sweep_level"], sweep_highs_key_level["sweep_level"]) if sweep_highs is not None and sweep_highs_key_level is not None
-                else sweep_highs["sweep_level"] if sweep_highs is not None
-                else sweep_highs_key_level["sweep_level"] if sweep_highs_key_level is not None
-                else None
-            )
-            if swept_level < compression_range["high"] and last_closed.high < compression_range["high"]:
-                print("asset Sweep at highs rejected due to compression. invalidating sweep inside compression range")
-                print("1011:")
-                sweep_rejected_highs = True
-            elif compression_sweep_data["count_high"] == 1 and compression_state["first_sweep"] == "low":
-                print("1012-1:")
-                # price already swept compression low and is out of inducement phase, 
-                # so expect sharp rejection because of liquidity
-                sweep_rejected_highs = False
-            elif compression_sweep_data["count_high"] >= 2:
-                print("1012:")
-                # here count_high == 1 => inducecment level
-                # count_high >=2 => sweep of inducement level => actual move
-                sweep_rejected_highs = False
+        if compression_state["equilibrium_resolved"]:
+            if instrument == "NQ":
+                nq_validation["highs"]["is_valid"] = True
+                nq_validation["highs"]["caution"] = False
             else:
-                print("1013:")
-                # here nq swept keylevel and compression high, inducement is not confirmed
-                # disallow sweep if the breakout is less than 10 points on nq and less than 
-                # 3 points on ES
-                sweep_rejected_highs = False
-                tol_points = 10 if instrument == "NQ" else 3
-                if abs(last_closed.high - compression_range["high"]) < tol_points:
-                    print("1014:")
-                    print("Asset sweep at highs accepted but price near compression range. exercise caution")
-                    # add caution flag to sweep as the sweep is not deep and could be inducement
-                    # dont invalidate the sweep but use extra confirmation at final trade filter
+                es_validation["highs"]["is_valid"] = True
+                es_validation["highs"]["caution"] = False
+        else:
+            # =================
+            # sweep highs block
+            # =================
+            # here, compression is resoled on one end or price is still in compression zone
+            # we are only considering price when still in compression zone
+            # actually it should be compression is not resolved on both sides or on one side
+            print("compression_state: ", compression_state, "| instrument: ", instrument)
+            # compression should be atleast partially resolved
+            if (sweep_highs or sweep_highs_key_level) and (compression_state["compression_partially_resolved"]):
+                print("SV - Sweep highs 101:")
+                swept_level = (
+                    max(sweep_highs["sweep_level"], sweep_highs_key_level["sweep_level"]) if sweep_highs is not None and sweep_highs_key_level is not None
+                    else sweep_highs["sweep_level"] if sweep_highs is not None
+                    else sweep_highs_key_level["sweep_level"] if sweep_highs_key_level is not None
+                    else None
+                )
+                if swept_level < compression_range["high"] and last_closed.high < compression_range["high"]:
+                    print("asset Sweep at highs rejected due to compression. invalidating sweep inside compression range")
+                    print("1011:")
+                    sweep_rejected_highs = True
+                elif compression_sweep_data["count_high"] == 1 and compression_state["first_sweep"] == "low":
+                    print("1012-1:")
+                    # price already swept compression low and is out of inducement phase, 
+                    # so expect sharp rejection because of liquidity
                     sweep_rejected_highs = False
-                    caution_highs = True
-                    if sweep_highs is not None:
-                        sweep_highs["caution"] = True
-                    if sweep_highs_key_level is not None:
-                        sweep_highs_key_level["caution"] = True
-            if sweep_rejected_highs == True:
-                print("sweep rejected high but ib8 is a strong body and bearish. allowing sweep")
-                if (
-                    ny_market_context.ib_8["is_strong_body"] 
-                    and last_closed.high > ny_market_context.structure["equilibrium_ce"]
-                    and last_closed.close < ny_market_context.structure["equilibrium_ce"]
-                ):
-                    sweep_rejected_highs = False        
-        
-            if instrument == "NQ":
-                nq_validation["highs"]["is_valid"] = not sweep_rejected_highs
-                nq_validation["highs"]["caution"] = caution_highs
-            else:
-                es_validation["highs"]["is_valid"] = not sweep_rejected_highs
-                es_validation["highs"]["caution"] = caution_highs
-
+                elif compression_sweep_data["count_high"] >= 2:
+                    print("1012:")
+                    # here count_high == 1 => inducecment level
+                    # count_high >=2 => sweep of inducement level => actual move
+                    sweep_rejected_highs = False
+                else:
+                    print("1013:")
+                    # here nq swept keylevel and compression high, inducement is not confirmed
+                    # disallow sweep if the breakout is less than 10 points on nq and less than 
+                    # 3 points on ES
+                    sweep_rejected_highs = False
+                    tol_points = 10 if instrument == "NQ" else 3
+                    if abs(last_closed.high - compression_range["high"]) < tol_points:
+                        print("1014:")
+                        print("Asset sweep at highs accepted but price near compression range. exercise caution")
+                        # add caution flag to sweep as the sweep is not deep and could be inducement
+                        # dont invalidate the sweep but use extra confirmation at final trade filter
+                        sweep_rejected_highs = False
+                        caution_highs = True
+                        if sweep_highs is not None:
+                            sweep_highs["caution"] = True
+                        if sweep_highs_key_level is not None:
+                            sweep_highs_key_level["caution"] = True
+                if sweep_rejected_highs == True:
+                    print("sweep rejected high but ib8 is a strong body and bearish. allowing sweep")
+                    if (
+                        ny_market_context.ib_8["is_strong_body"] 
+                        and last_closed.high > ny_market_context.structure["equilibrium_ce"]
+                        and last_closed.close < ny_market_context.structure["equilibrium_ce"]
+                    ):
+                        sweep_rejected_highs = False        
             
-        # =================
-        # sweep lows block
-        # =================
-        if (sweep_lows or sweep_lows_key_level) and (compression_state["compression_partially_resolved"] or compression_state["is_fresh_compression_resolution"]):
-            print("SV - sweep_lows: ", sweep_lows, "104:")
-            if sweep_lows is not None:
-                print("sweep_lows: ", sweep_lows["sweep_level"])
-            print("sweep_lows_key_level: ", sweep_lows_key_level)
-            print("last_closed: ", last_closed)
-            print("compression_range: ", compression_range)
-            # nq_swept_level = min(sweep_lows["sweep_level"], sweep_lows_key_level["sweep_level"]) if sweep_lows and sweep_lows_key_level else (sweep_lows["sweep_level"] if sweep_lows else sweep_lows_key_level["sweep_level"])
-            invalidate_sweeps_lows = True
-            swept_level = (
-                min(sweep_lows["sweep_level"], sweep_lows_key_level["sweep_level"])
-                if sweep_lows is not None and sweep_lows_key_level is not None
-                else sweep_lows["sweep_level"] if sweep_lows is not None
-                else sweep_lows_key_level["sweep_level"] if sweep_lows_key_level is not None
-                else None
-            )
-            print("swept level 1: ", swept_level)
-            print("com r low 2: ", compression_range["low"])
-            print("last closed low 3: ", last_closed.low)
-            if swept_level > compression_range["low"] and last_closed.low > compression_range["low"]:
-                print("Asset Sweep at lows rejected due to compression. invalidating sweep inside compression range")
-                print("section 44")
-                sweep_rejected_lows = True
-            elif compression_sweep_data["count_low"] == 1 and compression_state["first_sweep"] == "high":
-                print("1012-1:")
-                # price already swept compression high and is out of inducement phase, 
-                # so expect sharp rejection because of liquidity
-                sweep_rejected_lows = False
-            elif compression_sweep_data["count_low"] >= 2:
-                print("section 5")
-                # if sweep is previous candle low then be cautious, wait for displacement or one more sweep
-                # caution if sweep is previus candle lows
-                sweep_rejected_lows = False
-            else:
-                print("section 6")
-                sweep_rejected_lows = False
+                if instrument == "NQ":
+                    nq_validation["highs"]["is_valid"] = not sweep_rejected_highs
+                    nq_validation["highs"]["caution"] = caution_highs
+                else:
+                    es_validation["highs"]["is_valid"] = not sweep_rejected_highs
+                    es_validation["highs"]["caution"] = caution_highs
+
+                
+            # =================
+            # sweep lows block
+            # =================
+            if (sweep_lows or sweep_lows_key_level) and (compression_state["compression_partially_resolved"] or compression_state["is_fresh_compression_resolution"]):
+                print("SV - sweep_lows: ", sweep_lows, "104:")
+                if sweep_lows is not None:
+                    print("sweep_lows: ", sweep_lows["sweep_level"])
+                print("sweep_lows_key_level: ", sweep_lows_key_level)
+                print("last_closed: ", last_closed)
                 print("compression_range: ", compression_range)
-                print("last_closed: ", last_closed.low)
-                tol_points = 10 if instrument == "NQ" else 3
-                if abs(last_closed.low - compression_range["low"]) < tol_points:
-                    print("section 7")
-                    print("Asset sweep at lows accepted but price near compression range. exercise caution: ", abs(last_closed.low - compression_range["low"]))
-                    # add caution flag to sweep as the sweep is not deep and could be inducement
-                    # dont invalidate the sweep but use extra confirmation at final trade filter
+                # nq_swept_level = min(sweep_lows["sweep_level"], sweep_lows_key_level["sweep_level"]) if sweep_lows and sweep_lows_key_level else (sweep_lows["sweep_level"] if sweep_lows else sweep_lows_key_level["sweep_level"])
+                invalidate_sweeps_lows = True
+                swept_level = (
+                    min(sweep_lows["sweep_level"], sweep_lows_key_level["sweep_level"])
+                    if sweep_lows is not None and sweep_lows_key_level is not None
+                    else sweep_lows["sweep_level"] if sweep_lows is not None
+                    else sweep_lows_key_level["sweep_level"] if sweep_lows_key_level is not None
+                    else None
+                )
+                print("swept level 1: ", swept_level)
+                print("com r low 2: ", compression_range["low"])
+                print("last closed low 3: ", last_closed.low)
+                if swept_level > compression_range["low"] and last_closed.low > compression_range["low"]:
+                    print("Asset Sweep at lows rejected due to compression. invalidating sweep inside compression range")
+                    print("section 44")
+                    sweep_rejected_lows = True
+                elif compression_sweep_data["count_low"] == 1 and compression_state["first_sweep"] == "high":
+                    print("1012-1:")
+                    # price already swept compression high and is out of inducement phase, 
+                    # so expect sharp rejection because of liquidity
                     sweep_rejected_lows = False
-                    caution_lows = True
-                    if sweep_lows is not None:
-                        sweep_lows["caution"] = True
-                    if sweep_lows_key_level is not None:
-                        sweep_lows_key_level["caution"] = True
-            if sweep_rejected_lows == True:
-                # strong IB8 + ce of gap rejection
-                print("sweep rejected lows but Ib8 is bullish with strong body. allowing sweep")
-                if (
-                    ny_market_context.ib_8["is_strong_body"] 
-                    and last_closed.low < ny_market_context.structure["equilibrium_ce"]
-                    and last_closed.close > ny_market_context.structure["equilibrium_ce"]
-                ):
-                    sweep_rejected_lows = False        
-            if instrument == "NQ":
-                nq_validation["lows"]["is_valid"] = not sweep_rejected_lows
-                nq_validation["lows"]["caution"] = caution_lows
-            else:
-                es_validation["lows"]["is_valid"] = not sweep_rejected_lows
-                es_validation["lows"]["caution"] = caution_lows
+                elif compression_sweep_data["count_low"] >= 2:
+                    print("section 5")
+                    # if sweep is previous candle low then be cautious, wait for displacement or one more sweep
+                    # caution if sweep is previus candle lows
+                    sweep_rejected_lows = False
+                else:
+                    print("section 6")
+                    sweep_rejected_lows = False
+                    print("compression_range: ", compression_range)
+                    print("last_closed: ", last_closed.low)
+                    tol_points = 10 if instrument == "NQ" else 3
+                    if abs(last_closed.low - compression_range["low"]) < tol_points:
+                        print("section 7")
+                        print("Asset sweep at lows accepted but price near compression range. exercise caution: ", abs(last_closed.low - compression_range["low"]))
+                        # add caution flag to sweep as the sweep is not deep and could be inducement
+                        # dont invalidate the sweep but use extra confirmation at final trade filter
+                        sweep_rejected_lows = False
+                        caution_lows = True
+                        if sweep_lows is not None:
+                            sweep_lows["caution"] = True
+                        if sweep_lows_key_level is not None:
+                            sweep_lows_key_level["caution"] = True
+                if sweep_rejected_lows == True:
+                    # strong IB8 + ce of gap rejection
+                    print("sweep rejected lows but Ib8 is bullish with strong body. allowing sweep")
+                    if (
+                        ny_market_context.ib_8["is_strong_body"] 
+                        and last_closed.low < ny_market_context.structure["equilibrium_ce"]
+                        and last_closed.close > ny_market_context.structure["equilibrium_ce"]
+                    ):
+                        sweep_rejected_lows = False        
+                if instrument == "NQ":
+                    nq_validation["lows"]["is_valid"] = not sweep_rejected_lows
+                    nq_validation["lows"]["caution"] = caution_lows
+                else:
+                    es_validation["lows"]["is_valid"] = not sweep_rejected_lows
+                    es_validation["lows"]["caution"] = caution_lows
         
     # completed, review later    
     def _validate_reintegration_sweeps(instrument, ny_market_context, last_closed, prev_last_closed, sweep_highs, sweep_highs_key_level, sweep_lows, sweep_lows_key_level):
