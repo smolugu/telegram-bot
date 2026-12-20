@@ -987,6 +987,61 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
     # if dt_current >= 9:
         # is_structure_smt = get_structure_smt()
     
+    def check_mitigation_compression_equilibrium():
+        allow_ce_longs = True
+        allow_ce_shorts = True
+        if newyork_context.structure["is_compression"] and newyork_context.structure["compression_state"]["compression_resolved"]:
+            look_ce_longs = True
+            look_ce_shorts = True
+            print("compression resolved")
+        elif (
+            newyork_context.structure["is_compression"]
+            and newyork_context.structure["compression_state"]["equilibrium_resolved"]
+            and not liquidity_levels["cr8am_high"]["swept"] and look_for_shorts
+        ):
+
+            compression_ce = newyork_context.structure["compression_ce"]
+
+            if candidate.ob_level < compression_ce:
+                look_ce_longs = False
+                look_ce_shorts = True
+                print("compression equilibrium mitigated: bearish candidate")
+        
+        elif (
+            newyork_context.structure["is_compression"]
+            and newyork_context.structure["compression_state"]["equilibrium_resolved"]
+            and not liquidity_levels["cr8am_low"]["swept"] and look_for_longs
+        ):
+
+            compression_ce = newyork_context.structure["compression_ce"]
+
+            if candidate.ob_level > compression_ce:
+                look_ce_longs = True
+                look_ce_shorts = False
+                print("compression equilibrium mitigated: bearish candidate")
+
+        elif newyork_context.structure["is_compression"] and not newyork_context.structure["compression_state"]["compression_partially_resolved"]:
+            look_ce_longs = False
+            look_ce_shorts = False
+            print("compression not resolved: ")
+        elif (
+            newyork_context.structure["is_compression"]
+            and newyork_context.structure["compression_state"]["compression_partially_resolved"] 
+            and liquidity_levels["cr8am_low"]["swept"]
+        ):
+            look_ce_longs = True
+            look_ce_shorts = False
+            print("compression partially resolved: lows")
+        elif (
+            newyork_context.structure["is_compression"]
+            and newyork_context.structure["compression_state"]["compression_partially_resolved"] 
+            and liquidity_levels["cr8am_high"]["swept"]
+        ):
+            look_ce_longs = False
+            look_ce_shorts = True
+            print("compression partially resolved: highs")
+            
+        return allow_ce_longs, allow_ce_shorts
 
     # -----------------------------------------------
     # disable or allow longs and shorts based on atr_usage and smt
@@ -1265,7 +1320,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                       is_retracement_exhausted
                       and is_bullish_continuation
                       and is_smt
-                      and is_rejection_and_displacement
+                      and is_rejection
                       and not is_st_bearish_auction_in_progress
                     ):
                         reversal_confirmation = True
@@ -1279,7 +1334,8 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                         is_auction_complete
                         and next_anticipated_auction_direction != AuctionDirection.BEARISH
                         and is_smt
-                        and is_rejection_and_displacement
+                        and is_rejection
+                        and is_displacement
                         and not is_st_bearish_auction_in_progress
                     ):
                         reversal_confirmation = True
@@ -1301,7 +1357,8 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     if (
                         is_atr_filter
                         and is_smt
-                        and is_rejection_and_displacement
+                        and is_rejection
+                        and is_displacement
                         and not is_st_bullish_auction_in_progress
                     ):
                         reversal_confirmation = True
@@ -1318,7 +1375,8 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                         is_retracement_exhausted
                         and is_bearish_continuation
                         and is_smt
-                        and is_rejection_and_displacement
+                        and is_rejection
+                        and is_displacement
                         and not is_st_bullish_auction_in_progress
                     ):
                         reversal_confirmation = True
@@ -1332,7 +1390,8 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                         is_auction_complete
                         and next_anticipated_auction_direction == AuctionDirection.BEARISH
                         and is_smt
-                        and is_rejection_and_displacement
+                        and is_rejection
+                        and is_displacement
                         and not is_st_bullish_auction_in_progress
                     ):
                         reversal_confirmation = True
@@ -1741,56 +1800,8 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
             or (dt.hour == 9 and dt.minute == 30)
         ):
             print("compression resolution check in 8am wick window")
-            if newyork_context.structure["is_compression"] and newyork_context.structure["compression_state"]["compression_resolved"]:
-                look_for_longs = True
-                look_for_shorts = True
-                print("compression resolved")
-            elif (
-                newyork_context.structure["is_compression"]
-                and newyork_context.structure["compression_state"]["equilibrium_resolved"]
-                and not liquidity_levels["cr8am_high"]["swept"] and look_for_shorts
-            ):
-
-                compression_ce = newyork_context.structure["compression_ce"]
-
-                if candidate.ob_level < compression_ce:
-                    look_for_longs = False
-                    look_for_shorts = True
-                    print("compression equilibrium mitigated: bearish candidate")
-            
-            elif (
-                newyork_context.structure["is_compression"]
-                and newyork_context.structure["compression_state"]["equilibrium_resolved"]
-                and not liquidity_levels["cr8am_low"]["swept"] and look_for_longs
-            ):
-
-                compression_ce = newyork_context.structure["compression_ce"]
-
-                if candidate.ob_level > compression_ce:
-                    look_for_longs = True
-                    look_for_shorts = False
-                    print("compression equilibrium mitigated: bearish candidate")
-
-            elif newyork_context.structure["is_compression"] and not newyork_context.structure["compression_state"]["compression_partially_resolved"]:
-                look_for_longs = False
-                look_for_shorts = False
-                print("compression not resolved: ")
-            elif (
-                newyork_context.structure["is_compression"]
-                and newyork_context.structure["compression_state"]["compression_partially_resolved"] 
-                and liquidity_levels["cr8am_low"]["swept"]
-            ):
-                look_for_longs = True
-                look_for_shorts = False
-                print("compression partially resolved: lows")
-            elif (
-                newyork_context.structure["is_compression"]
-                and newyork_context.structure["compression_state"]["compression_partially_resolved"] 
-                and liquidity_levels["cr8am_high"]["swept"]
-            ):
-                look_for_longs = False
-                look_for_shorts = True
-                print("compression partially resolved: highs")
+            if newyork_context.structure["is_compression"]:
+                look_for_longs, look_for_shorts = check_mitigation_compression_equilibrium()
         
         
         if market_phase == MarketPhaseEnums.BULLISH_EXPANSION:
@@ -2034,6 +2045,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
         # ===========================================
 
         # if ib_relationship == "inside_1am":
+        # print("compression resolution check in post 8am IB window")
         # ====================================
         # staircase confirmations
         # ====================================
@@ -2704,7 +2716,8 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
 
                 if (
                     is_smt
-                    and is_rejection 
+                    and is_rejection
+                    and is_displacement
                     and candidate.ob_level < newyork_context.structure["range_high"]
                     and (
                         candidate.ob_level > newyork_context.structure["mitigation_level"]
@@ -2731,6 +2744,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     is_atr_filter
                     and is_smt
                     and is_rejection
+                    and is_displacement
                     and not flush_triggered
                     and not is_st_bullish_auction_in_progress
                 ):
@@ -2802,7 +2816,8 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
 
                 if (
                     is_smt
-                    and is_rejection 
+                    and is_rejection
+                    and is_displacement
                     and candidate.ob_level > newyork_context.structure["range_low"]
                     and (
                         candidate.ob_level < newyork_context.structure["mitigation_level"]
@@ -2829,6 +2844,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     is_atr_filter
                     and is_smt
                     and is_rejection
+                    and is_displacement
                     and not rocket_triggered
                     and not is_st_bearish_auction_in_progress
                 ):
@@ -2878,7 +2894,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
         # TODO: candidate.fvg_confirmed may not be always true, need sweep_and_ob or fvg_confirmed or sweep rejection
         # at compression sweep
         # =====================================================
-        # block completed - V5 with retracement exhaustion
+        # block completed - VX Auction Engine + Retracement Exhaustion
         elif structure_name == "bullish_acceptance_compression":
             print("structure : bullish_acceptance_compression")
 
@@ -2890,7 +2906,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
 
             # mitigation can occur:
             # - at IB1/IB8 extremes
-            # - OR deeper into transition equilibrium
+            # - OR deeper into migration equilibrium
             #   between IB18 high and IB1 low
 
             # core pings:
@@ -2898,8 +2914,9 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 # short only after failed bullish acceptance + ATR exhaustion
             rocket_triggered = newyork_context.execution_state["rocket_triggered"]
             flush_triggered = newyork_context.execution_state["flush_triggered"]
+            # compression resolution
+            look_for_longs, look_for_shorts = check_mitigation_compression_equilibrium(structure_name)
             if look_for_longs and allow_conflict_longs:
-
                 # primary setup:
                 # bullish release after compression sweep
                 # Compression reversals are validated more by failed continuation than by immediate displacement
@@ -2910,22 +2927,12 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 # since this is compression, we need sweep with strong rejection
                 # sweep candle time will be ping time
                 # atr filter may be too restrictive
-                if (
-                    # not is_atr_filter
+                if(
                     is_smt
                     and is_rejection
-                    and liquidity_levels["cr8am_low"]["swept"]
-                    and not newyork_context.structure["compression_state"]["compression_resolved"]
-                ):
-                    reversal_confirmation = True
-                    candidate.ping_type = "Mini Rocket"
-                    candidate.initial_target_price = newyork_context.structure["range_high"]
-                    candidate.final_target = "MINI"
-                elif (
-                    is_smt
-                    and is_rejection 
-                    and newyork_context.structure["compression_state"]["compression_resolved"]
-                    and (newyork_context.structure["compression_state"]["second_sweep"] == "low" or is_bullish_continuation)
+                    and is_displacement
+                    and not is_st_bearish_auction_in_progress
+                    and not flush_triggered
                 ):
                     reversal_confirmation = True
                     candidate.ping_type = "Rocket"
@@ -2940,41 +2947,74 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                         
                     newyork_context.execution_state["rocket_triggered"] = True
 
-
             elif look_for_shorts and allow_conflict_shorts:
-
                 # allow shorts only after:
                 # failed bullish compression
                 # upside ATR exhaustion
                 # failed continuation
-                
                 if (
-                    # is_atr_filter
-                    is_smt
-                    and is_rejection
-                    and liquidity_levels["cr8am_high"]["swept"]
-                    and not newyork_context.structure["compression_state"]["compression_resolved"]
-                ):
-                    reversal_confirmation = True
-                    candidate.ping_type = "Mini Flush"
-                    candidate.initial_target_price = (
-                        newyork_context.structure["compression_low"]
-                    )
-                    candidate.final_target = "MINI"
-                    
-                elif (
                     is_atr_filter
                     and is_smt
                     and is_rejection
+                    and is_displacement
+                    and not next_anticipated_auction_direction != AuctionDirection.BULLISH
+                    and not is_st_bullish_auction_in_progress
+                    and not flush_triggered
                 ):
                     reversal_confirmation = True
-                    candidate.ping_type = "Mini Flush" if is_atr_overextended else "Flush"
+                    candidate.ping_type = "Flush"
                     candidate.initial_target_price = newyork_context.structure["mitigation_level"]
-                    candidate.final_target = "MINI" if is_atr_overextended else "DO"
+                    if is_atr_overextended:
+                        candidate.initial_target_price = newyork_context.ib_1["high"]
+                        candidate.final_target_price = newyork_context.ib_8["ce"]
+                        candidate.final_target = "MITL"
+                    elif is_bullish_atr_exhausted:
+                        candidate.final_target = "DO"
+                        candidate.final_target_price = market_context.session_open
+                    elif not is_bullish_atr_exhausted:
+                        candidate.final_target = "ATR"
+                        candidate.final_target_price = bearish_atr_target_price
+                    
                     if candidate.ping_type == "Flush":
                         newyork_context.execution_state["flush_triggered"] = True
+                
+                elif (
+                    is_retracement_exhausted
+                    and is_bearish_continuation
+                    and is_smt
+                    and is_rejection
+                    and is_displacement
+                    and not is_st_bullish_auction_in_progress
+                    and not flush_triggered
+                ):
+                    print("retracement exhaustion in :", structure_name)
+                    reversal_confirmation = True
+                    candidate.ping_type = "Flush"
+                    # initial target = london low or ib_1 low
+                    candidate.initial_target_price = newyork_context.ib_1["low"]
+                    candidate.final_target = "ATR"
+                    candidate.final_target_price = bearish_atr_target_price
+                    newyork_context.execution_state["flush_triggered"] = True
+                
+                elif (
+                    is_auction_complete
+                    and next_anticipated_auction_direction != AuctionDirection.BULLISH
+                    and is_smt
+                    and is_rejection
+                    and is_displacement
+                    and not is_st_bullish_auction_in_progress
+                    and not flush_triggered
+                ):
+                    print("auction complete in :", structure_name)
+                    reversal_confirmation = True
+                    candidate.ping_type = "Flush"
+                    # TODO: update targets with auction objectives
+                    candidate.initial_target_price = newyork_context.ib_1["low"]
+                    candidate.final_target = "ATR"
+                    candidate.final_target_price = bearish_atr_target_price
+                    newyork_context.execution_state["flush_triggered"] = True
 
-        # block completed - V5 with retracement exhaustion
+        # block completed - VX Auction Engine + Retracement Exhaustion
         elif structure_name == "bearish_acceptance_compression":
             print("structure : bearish_acceptance_compression")
             
@@ -2994,33 +3034,26 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
             # long only after failed bearish acceptance + ATR exhaustion
             rocket_triggered = newyork_context.execution_state["rocket_triggered"]
             flush_triggered = newyork_context.execution_state["flush_triggered"]
+            # compression resolution
+            look_for_longs, look_for_shorts = check_mitigation_compression_equilibrium(structure_name)
             if look_for_shorts and allow_conflict_shorts:
-                print("longs 101: look for shorts")
-
                 # primary setup:
                 # bearish release after compression sweep
                 # Compression reversals are validated more by failed continuation than by immediate displacement
                     # so displacement check or strong body check is optional.
                     # we are only checking if there is an fvg formed inside the OB
-                if (
-                    # not is_atr_filter
+                # filter sweeps for compression highs or mitigation level or 
+                # sweep and ob candles rejecting compression highs, mitigation level
+                # since this is compression, we need sweep with strong rejection
+                # sweep candle time will be ping time
+                # atr filter may be too restrictive
+                if(
                     is_smt
                     and is_rejection
-                    and liquidity_levels["cr8am_high"]["swept"]
-                    and not newyork_context.structure["compression_state"]["compression_resolved"]
+                    and is_displacement
+                    and not is_st_bullish_auction_in_progress
+                    and not rocket_triggered
                 ):
-                    print("shorts 101: high swept")
-                    reversal_confirmation = True
-                    candidate.ping_type = "Mini Flush"
-                    candidate.initial_target_price = newyork_context.structure["range_low"]
-                    candidate.final_target = "MINI"
-                elif (
-                    is_smt
-                    and is_rejection 
-                    and newyork_context.structure["compression_state"]["compression_resolved"]
-                    and (newyork_context.structure["compression_state"]["second_sweep"] == "high" or is_bearish_continuation)
-                ):
-                    print("shorts 101: second sweep: high swept")
                     reversal_confirmation = True
                     candidate.ping_type = "Flush"
                     candidate.initial_target_price = (
@@ -3034,41 +3067,72 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                         
                     newyork_context.execution_state["flush_triggered"] = True
 
-                
-
             elif look_for_longs and allow_conflict_longs:
-                print("longs 101")
-                # only allow longs after:
+                # allow longs only after:
                 # failed bearish compression
-                # downside ATR exhaustion
+                # upside ATR exhaustion
                 # failed continuation
                 if (
-                    # is_atr_filter
-                    is_smt
-                    and is_rejection
-                    and liquidity_levels["cr8am_low"]["swept"]
-                    and not newyork_context.structure["compression_state"]["compression_resolved"]
-                ):
-                    print("longs 101")
-                    reversal_confirmation = True
-                    candidate.ping_type = "Mini Rocket"
-                    candidate.initial_target_price = (
-                        newyork_context.structure["compression_high"]
-                    )
-                    candidate.final_target = "MINI"
-                    
-                elif (
                     is_atr_filter
                     and is_smt
                     and is_rejection
+                    and is_displacement
+                    and not next_anticipated_auction_direction != AuctionDirection.BEARISH
+                    and not is_st_bearish_auction_in_progress
+                    and not rocket_triggered
                 ):
-                    print("longs 101: atr filter")
                     reversal_confirmation = True
-                    candidate.ping_type = "Mini Rocket" if is_atr_overextended else "Rocket"
+                    candidate.ping_type = "Rocket"
                     candidate.initial_target_price = newyork_context.structure["mitigation_level"]
-                    candidate.final_target = "MINI" if is_atr_overextended else "DO"
+                    if is_atr_overextended:
+                        candidate.initial_target_price = newyork_context.ib_1["low"]
+                        candidate.final_target_price = newyork_context.ib_8["ce"]
+                        candidate.final_target = "MITL"
+                    elif is_bearish_atr_exhausted:
+                        candidate.final_target = "DO"
+                        candidate.final_target_price = market_context.session_open
+                    elif not is_bullish_atr_exhausted:
+                        candidate.final_target = "ATR"
+                        candidate.final_target_price = bearish_atr_target_price
+                    
                     if candidate.ping_type == "Rocket":
                         newyork_context.execution_state["rocket_triggered"] = True
+                
+                elif (
+                    is_retracement_exhausted
+                    and is_bullish_continuation
+                    and is_smt
+                    and is_rejection
+                    and is_displacement
+                    and not is_st_bearish_auction_in_progress
+                    and not rocket_triggered
+                ):
+                    print("retracement exhaustion in :", structure_name)
+                    reversal_confirmation = True
+                    candidate.ping_type = "Rocket"
+                    # initial target = london high or ib_1 high
+                    candidate.initial_target_price = newyork_context.ib_1["high"]
+                    candidate.final_target = "ATR"
+                    candidate.final_target_price = bullish_atr_target_price
+                    newyork_context.execution_state["rocket_triggered"] = True
+                
+                elif (
+                    is_auction_complete
+                    and next_anticipated_auction_direction != AuctionDirection.BEARISH
+                    and is_smt
+                    and is_rejection
+                    and is_displacement
+                    and not is_st_bearish_auction_in_progress
+                    and not rocket_triggered
+                ):
+                    print("auction complete in :", structure_name)
+                    reversal_confirmation = True
+                    candidate.ping_type = "Rocket"
+                    # TODO: update targets with auction objectives
+                    candidate.initial_target_price = newyork_context.ib_1["high"]
+                    candidate.final_target = "ATR"
+                    candidate.final_target_price = bullish_atr_target_price
+                    newyork_context.execution_state["rocket_triggered"] = True
 
                 
         # =====================================================
@@ -3113,6 +3177,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 if (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and liquidity_levels["cr8am_low"]["swept"]
                     and not newyork_context.structure["compression_state"]["compression_resolved"]
                     # also if HTF is bearish, final_target = compression_high
@@ -3131,6 +3196,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 elif (
                     is_smt
                     and is_rejection 
+                    and is_displacement
                     and newyork_context.structure["compression_state"]["compression_resolved"]
                     and (newyork_context.structure["compression_state"]["second_sweep"] == "low" or is_bullish_continuation)
 
@@ -3150,6 +3216,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 if (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and liquidity_levels["cr8am_high"]["swept"]
                     and not newyork_context.structure["compression_state"]["compression_resolved"]
                     and candidate.ob_level < newyork_context.structure["mitigation_level"]
@@ -3173,7 +3240,8 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     # )
                 elif (
                     is_smt
-                    and is_rejection 
+                    and is_rejection
+                    and is_displacement
                     and newyork_context.structure["compression_state"]["compression_resolved"]
                     and (newyork_context.structure["compression_state"]["second_sweep"] == "high" or is_bearish_continuation)
                     and candidate.ob_level < newyork_context.structure["mitigation_level"]
@@ -3220,6 +3288,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 if (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and liquidity_levels["cr8am_high"]["swept"]
                     and not newyork_context.structure["compression_state"]["compression_resolved"]
                     # also if HTF is bearish, final_target = compression_high
@@ -3237,7 +3306,8 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     candidate.final_target = "MINI"
                 elif (
                     is_smt
-                    and is_rejection 
+                    and is_rejection
+                    and is_displacement
                     and newyork_context.structure["compression_state"]["compression_resolved"]
                     and (newyork_context.structure["compression_state"]["second_sweep"] == "high" or is_bearish_continuation)
 
@@ -3258,6 +3328,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 if (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and liquidity_levels["cr8am_low"]["swept"]
                     and not newyork_context.structure["compression_state"]["compression_resolved"]
                     and candidate.ob_level > newyork_context.structure["mitigation_level"]
@@ -3281,7 +3352,8 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     # )
                 elif (
                     is_smt
-                    and is_rejection 
+                    and is_rejection
+                    and is_displacement
                     and newyork_context.structure["compression_state"]["compression_resolved"]
                     and (newyork_context.structure["compression_state"]["second_sweep"] == "low" or is_bullish_continuation)
                     and candidate.ob_level > newyork_context.structure["mitigation_level"]
@@ -3329,6 +3401,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     if (
                         is_smt
                         and is_rejection
+                        and is_displacement
                         and liquidity_levels["cr8am_high"]["swept"]
                         and not newyork_context.structure["compression_state"]["compression_resolved"]
                     ):
@@ -3338,7 +3411,8 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                         candidate.final_target = "MINI"
                     elif (
                         is_smt
-                        and is_rejection 
+                        and is_rejection
+                        and is_displacement
                         and newyork_context.structure["compression_state"]["compression_resolved"]
                         and (newyork_context.structure["compression_state"]["second_sweep"] == "high" or is_bearish_continuation)
                         and not rocket_triggered
@@ -3358,6 +3432,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                         # is_atr_filter
                         is_smt
                         and is_rejection
+                        and is_displacement
                         and liquidity_levels["cr8am_low"]["swept"]
                         and not newyork_context.structure["compression_state"]["compression_resolved"]
                     ):
@@ -3373,6 +3448,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     elif (
                         is_smt
                         and is_rejection
+                        and is_displacement
                         and newyork_context.structure["compression_state"]["compression_resolved"]
                         and (newyork_context.structure["compression_state"]["second_sweep"] == "low" or is_bullish_continuation)
                         and not flush_triggered
@@ -3391,6 +3467,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                         (is_bearish_continuation or htf_weekly_bias_enum == WeeklyBiasEnums.NEUTRAL)
                         and is_smt
                         and is_rejection
+                        and is_displacement
                         and (liquidity_levels["cr8am_high"]["swept"] or co_asset["liquidity_levels"]["cr8am_high"]["swept"])
                         and candidate.ob_level < newyork_context.structure["mitigation_level"]
                         and not flush_triggered
@@ -3406,6 +3483,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                         is_atr_filter
                         and is_smt
                         and is_rejection
+                        and is_displacement
                         and not rocket_triggered
                     ):
                         reversal_confirmation = True
@@ -3451,6 +3529,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                         # not is_atr_filter
                         is_smt
                         and is_rejection
+                        and is_displacement
                         and liquidity_levels["cr8am_low"]["swept"]
                         and not newyork_context.structure["compression_state"]["compression_resolved"]
                     ):
@@ -3461,7 +3540,8 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                         
                     elif (
                         is_smt
-                        and is_rejection 
+                        and is_rejection
+                        and is_displacement
                         and newyork_context.structure["compression_state"]["compression_resolved"]
                         and (newyork_context.structure["compression_state"]["second_sweep"] == "low" or is_bullish_continuation)
                         and not flush_triggered
@@ -3487,6 +3567,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                         # is_atr_filter
                         is_smt
                         and is_rejection
+                        and is_displacement
                         and liquidity_levels["cr8am_high"]["swept"]
                         and not newyork_context.structure["compression_state"]["compression_resolved"]
                     ):
@@ -3505,6 +3586,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     elif (
                         is_smt
                         and is_rejection
+                        and is_displacement
                         and newyork_context.structure["compression_state"]["compression_resolved"]
                         and (newyork_context.structure["compression_state"]["second_sweep"] == "high" or is_bearish_continuation)
                         and not rocket_triggered
@@ -3536,6 +3618,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                         (is_bullish_continuation or htf_weekly_bias_enum == WeeklyBiasEnums.NEUTRAL)
                         and is_smt
                         and is_rejection
+                        and is_displacement
                         and liquidity_levels["cr8am_low"]["swept"]
                         and candidate.ob_level > newyork_context.structure["mitigation_level"]
                         and not rocket_triggered
@@ -3556,6 +3639,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                         # and is_retracement_exhausted
                         and is_smt
                         and is_rejection
+                        and is_displacement
                         and not flush_triggered
                     ):
                         reversal_confirmation = True
@@ -3601,7 +3685,9 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 if (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and not rocket_triggered
+                    and not is_st_bullish_auction_in_progress
                 ):
                     reversal_confirmation = True
                     candidate.ping_type = "Flush"
@@ -3622,6 +3708,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     is_atr_filter
                     and is_smt
                     and is_rejection
+                    and is_displacement
                 ):
 
                     reversal_confirmation = True
@@ -3665,6 +3752,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 if (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and not flush_triggered
                 ):
                     reversal_confirmation = True
@@ -3684,6 +3772,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     is_atr_filter
                     and is_smt
                     and is_rejection
+                    and is_displacement
                 ):
                     reversal_confirmation = True
                     candidate.ping_type = "Mini Flush" if is_atr_overextended else "Flush"
@@ -4459,6 +4548,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 if (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and not rocket_triggered
                     and not flush_triggered
                     and candidate.ob_level >
@@ -4484,7 +4574,9 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 if (
                     is_atr_filter
                     and is_smt
-                    and is_rejection       
+                    and is_rejection
+                    and is_displacement
+
                 ):
                     reversal_confirmation = True
                     candidate.ping_type = "Mini Flush" if is_atr_overextended else "Flush"
@@ -4519,6 +4611,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 if (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and candidate.ob_level <
                         newyork_context.structure["mitigation_level"] and candidate.ob_level > newyork_context.structure["range_low"]
                     and not flush_triggered
@@ -4542,6 +4635,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     is_atr_filter
                     and is_smt
                     and is_rejection
+                    and is_displacement
                 ):
                     reversal_confirmation = True
                     candidate.ping_type = "Mini Rocket" if is_atr_overextended else "Rocket" 
@@ -4580,6 +4674,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     # not is_atr_filter
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and candidate.ob_level >
                         newyork_context.structure["mitigation_level"] and candidate.ob_level < newyork_context.structure["range_high"]
                     and not rocket_triggered
@@ -4604,6 +4699,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     is_atr_filter
                     and is_smt
                     and is_rejection
+                    and is_displacement
                     and not flush_triggered
                 ):
                     reversal_confirmation = True
@@ -4637,6 +4733,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 if (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and candidate.ob_level <
                         newyork_context.structure["mitigation_level"] and candidate.ob_level > newyork_context.structure["range_low"]
                     and not flush_triggered
@@ -4659,6 +4756,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     is_atr_filter
                     and is_smt
                     and is_rejection
+                    and is_displacement
                     and not rocket_triggered
                 ):
                     reversal_confirmation = True
@@ -4774,6 +4872,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 if (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and liquidity_levels["cr8am_low"]["swept"]
                     and not newyork_context.structure["compression_state"]["compression_resolved"]
                     # ideally co_asset ready for rocket. coasset reached mtl
@@ -4791,7 +4890,8 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                         candidate.final_target = "MINI"
                 elif (
                     is_smt
-                    and is_rejection 
+                    and is_rejection
+                    and is_displacement
                     and newyork_context.structure["compression_state"]["compression_resolved"]
                     and (newyork_context.structure["compression_state"]["second_sweep"] == "low" or is_bullish_continuation)
                 ):
@@ -4822,6 +4922,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 if (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and liquidity_levels["cr8am_high"]["swept"]
                     and not liquidity_levels["cr8am_low"]["swept"]
                     # or not newyork_context.structure["compression_state"]["compression_resolved"]
@@ -4842,6 +4943,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 elif (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and (
                         # liquidity_levels["cr8am_high"]["swept"] or co_asset["liquidity_levels"]["cr8am_high"]["swept"])
                         # we are already inside SMT, so we need to know if co_asset is flush ready
@@ -4985,6 +5087,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 if (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and liquidity_levels["cr8am_high"]["swept"]
                     and not newyork_context.structure["compression_state"]["compression_resolved"]
                     # ideally co_asset ready for rocket. coasset reached mtl
@@ -5003,7 +5106,8 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 
                 elif (
                     is_smt
-                    and is_rejection 
+                    and is_rejection
+                    and is_displacement
                     and newyork_context.structure["compression_state"]["compression_resolved"]
                     and (newyork_context.structure["compression_state"]["second_sweep"] == "high" or is_bearish_continuation)
                 ):
@@ -5027,6 +5131,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 if (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and liquidity_levels["cr8am_low"]["swept"]
                     and not liquidity_levels["cr8am_high"]["swept"]
                     # or not newyork_context.structure["compression_state"]["compression_resolved"]
@@ -5047,6 +5152,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 elif (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and (
                         # liquidity_levels["cr8am_high"]["swept"] or co_asset["liquidity_levels"]["cr8am_high"]["swept"])
                         # we are already inside SMT, so we need to know if co_asset is flush ready
@@ -5166,6 +5272,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     if (
                         is_smt
                         and is_rejection
+                        and is_displacement
                         and liquidity_levels["cr8am_high"]["swept"]
                         # and not liquidity_levels["cr8am_low"]["swept"]
                     ):
@@ -5264,6 +5371,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     if (
                         is_smt
                         and is_rejection
+                        and is_displacement
                         and newyork_context.structure["compression_state"]["compression_resolved"]
                         and (newyork_context.structure["compression_state"]["second_sweep"] == "low" or is_bullish_continuation)
                         and not rocket_triggered
@@ -5277,6 +5385,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     elif (
                         is_smt
                         and is_rejection
+                        and is_displacement
                         and liquidity_levels["cr8am_low"]["swept"]
                         and not rocket_triggered
                     ):
@@ -5291,6 +5400,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                         is_atr_filter
                         and is_smt
                         and is_rejection
+                        and is_displacement
                         and not rocket_triggered
                     ):
                         reversal_confirmation = True
@@ -5316,6 +5426,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     if (
                         is_smt
                         and is_rejection
+                        and is_displacement
                         and liquidity_levels["cr8am_high"]["swept"]
                         and not liquidity_levels["cr8am_low"]["swept"]
                         and candidate.ob_level < newyork_context.structure["mitigation_level"]
@@ -5333,6 +5444,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     elif (
                         is_smt
                         and is_rejection
+                        and is_displacement
                         and liquidity_levels["cr8am_high"]["swept"]
                         and liquidity_levels["cr8am_low"]["swept"]
                         and (newyork_context.structure["compression_state"]["second_sweep"] == "high" or is_bearish_continuation)
@@ -5433,6 +5545,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     if (
                         is_smt
                         and is_rejection
+                        and is_displacement
                         and liquidity_levels["cr8am_low"]["swept"]
                         # and not liquidity_levels["cr8am_high"]["swept"]
                     ):
@@ -5522,6 +5635,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     if (
                         is_smt
                         and is_rejection
+                        and is_displacement
                         and newyork_context.structure["compression_state"]["compression_resolved"]
                         and (newyork_context.structure["compression_state"]["second_sweep"] == "high" or is_bearish_continuation)
                         and not flush_triggered
@@ -5535,6 +5649,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     elif (
                         is_smt
                         and is_rejection
+                        and is_displacement
                         and liquidity_levels["cr8am_high"]["swept"]
                         and not flush_triggered
                     ):
@@ -5549,6 +5664,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                         is_atr_filter
                         and is_smt
                         and is_rejection
+                        and is_displacement
                         and not flush_triggered
                     ):
                         reversal_confirmation = True
@@ -5567,6 +5683,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     if (
                         is_smt
                         and is_rejection
+                        and is_displacement
                         and liquidity_levels["cr8am_low"]["swept"]
                         and not liquidity_levels["cr8am_high"]["swept"]
                         and candidate.ob_level > newyork_context.structure["mitigation_level"]
@@ -5584,6 +5701,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     elif (
                         is_smt
                         and is_rejection
+                        and is_displacement
                         and liquidity_levels["cr8am_high"]["swept"]
                         and liquidity_levels["cr8am_low"]["swept"]
                         and (newyork_context.structure["compression_state"]["second_sweep"] == "low" or is_bullish_continuation)
@@ -5684,6 +5802,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 if (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and liquidity_levels["cr8am_low"]["swept"]
                     and not newyork_context.structure["compression_state"]["compression_resolved"]
                     # ideally co_asset ready for rocket. coasset reached mtl
@@ -5702,6 +5821,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 elif (
                     is_smt
                     and is_rejection 
+                    and is_displacement
                     and newyork_context.structure["compression_state"]["compression_resolved"]
                     and (newyork_context.structure["compression_state"]["second_sweep"] == "low" or is_bullish_continuation)
                 ):
@@ -5716,6 +5836,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 elif (
                         is_smt
                         and is_rejection
+                        and is_displacement
                         and newyork_context.ib_8["is_strong_body"]
                         and last_closed_candle.low < newyork_context.structure["equilibrium_ce"]
                     ):
@@ -5747,6 +5868,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 if (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and liquidity_levels["cr8am_high"]["swept"]
                     and not liquidity_levels["cr8am_low"]["swept"]
                     # or not newyork_context.structure["compression_state"]["compression_resolved"]
@@ -5775,6 +5897,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 elif (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and (
                         # liquidity_levels["cr8am_high"]["swept"] or co_asset["liquidity_levels"]["cr8am_high"]["swept"])
                         # we are already inside SMT, so we need to know if co_asset is flush ready
@@ -5954,6 +6077,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 if (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and liquidity_levels["cr8am_high"]["swept"]
                     and not newyork_context.structure["compression_state"]["compression_resolved"]
                     # ideally co_asset ready for rocket. coasset reached mtl
@@ -5974,6 +6098,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 elif (
                     is_smt
                     and is_rejection 
+                    and is_displacement
                     and newyork_context.structure["compression_state"]["compression_resolved"]
                     and (newyork_context.structure["compression_state"]["second_sweep"] == "high" or is_bearish_continuation)
                 ):
@@ -5988,6 +6113,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 elif (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and newyork_context.ib_8["is_strong_body"]
                     and last_closed_candle.high > newyork_context.structure["equilibrium_ce"]
                 ):
@@ -6012,6 +6138,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 if (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and liquidity_levels["cr8am_low"]["swept"]
                     and not liquidity_levels["cr8am_high"]["swept"]
                     # or not newyork_context.structure["compression_state"]["compression_resolved"]
@@ -6045,6 +6172,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 elif (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and (
                         # liquidity_levels["cr8am_high"]["swept"] or co_asset["liquidity_levels"]["cr8am_high"]["swept"])
                         # we are already inside SMT, so we need to know if co_asset is flush ready
@@ -6220,6 +6348,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 if (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and liquidity_levels["cr8am_low"]["swept"]
                     and not newyork_context.structure["compression_state"]["compression_resolved"]
                     # ideally co_asset ready for rocket. coasset reached mtl
@@ -6240,6 +6369,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 elif (
                     is_smt
                     and is_rejection 
+                    and is_displacement
                     and newyork_context.structure["compression_state"]["compression_resolved"]
                     and (newyork_context.structure["compression_state"]["second_sweep"] == "low" or is_bullish_continuation)
                 ):
@@ -6254,6 +6384,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 elif (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and newyork_context.ib_8["is_strong_body"]
                     and last_closed_candle.low < newyork_context.structure["equilibrium_ce"]
                 ):
@@ -6289,6 +6420,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 if (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and liquidity_levels["cr8am_high"]["swept"]
                     and not liquidity_levels["cr8am_low"]["swept"]
                     # or not newyork_context.structure["compression_state"]["compression_resolved"]
@@ -6318,6 +6450,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 elif (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and (
                         # liquidity_levels["cr8am_high"]["swept"] or co_asset["liquidity_levels"]["cr8am_high"]["swept"])
                         # we are already inside SMT, so we need to know if co_asset is flush ready
@@ -6422,6 +6555,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 if (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and liquidity_levels["cr8am_high"]["swept"]
                     and not newyork_context.structure["compression_state"]["compression_resolved"]
                     # ideally co_asset ready for rocket. coasset reached mtl
@@ -6444,6 +6578,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 elif (
                     is_smt
                     and is_rejection 
+                    and is_displacement
                     and newyork_context.structure["compression_state"]["compression_resolved"]
                     and (newyork_context.structure["compression_state"]["second_sweep"] == "high" or is_bearish_continuation)
                 ):
@@ -6459,6 +6594,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 elif (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and newyork_context.ib_8["is_strong_body"]
                     and last_closed_candle.high > newyork_context.structure["equilibrium_ce"]
                 ):
@@ -6483,6 +6619,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 if (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and liquidity_levels["cr8am_low"]["swept"]
                     and not liquidity_levels["cr8am_high"]["swept"]
                     # or not newyork_context.structure["compression_state"]["compression_resolved"]
@@ -6511,6 +6648,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 elif (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and (
                         # liquidity_levels["cr8am_high"]["swept"] or co_asset["liquidity_levels"]["cr8am_high"]["swept"])
                         # we are already inside SMT, so we need to know if co_asset is flush ready
@@ -6583,6 +6721,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 if (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and liquidity_levels["cr8am_low"]["swept"]
                     and not newyork_context.structure["compression_state"]["compression_resolved"]
                     # ideally co_asset ready for rocket. coasset reached mtl
@@ -6601,6 +6740,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 elif (
                     is_smt
                     and is_rejection 
+                    and is_displacement
                     and newyork_context.structure["compression_state"]["compression_resolved"]
                     and (newyork_context.structure["compression_state"]["second_sweep"] == "low" or is_bullish_continuation)
                 ):
@@ -6629,6 +6769,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 if (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and liquidity_levels["cr8am_high"]["swept"]
                     and not liquidity_levels["cr8am_low"]["swept"]
                     # or not newyork_context.structure["compression_state"]["compression_resolved"]
@@ -6649,6 +6790,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 elif (
                     is_smt
                     and is_rejection
+                    and is_displacement
                     and (
                         # liquidity_levels["cr8am_high"]["swept"] or co_asset["liquidity_levels"]["cr8am_high"]["swept"])
                         # we are already inside SMT, so we need to know if co_asset is flush ready
