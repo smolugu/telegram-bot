@@ -3138,7 +3138,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
         # =====================================================
         # REBALANCE COMPRESSION CONFIRMATIONS
         # =====================================================
-        # block completed - V4, flows looks ok check during forward testing
+        # block completed - VX Auction Engine + Retracement Exhaustion
         elif structure_name == "bullish_rebalance_compression":
             print("structure : bullish_rebalance_compression")
 
@@ -3162,10 +3162,11 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
             # for sweep of Lows, final_target = ATR, initial_target= Compression_highs, Ping_type = Rocket
             rocket_triggered = newyork_context.execution_state["rocket_triggered"]
             flush_triggered = newyork_context.execution_state["flush_triggered"]
+            look_for_longs, look_for_shorts = check_mitigation_compression_equilibrium()
             if look_for_longs and allow_conflict_longs:
 
                 # Rocket:
-                # typical bullish setup, initial bullish migration, retest of DO, and the expansding higher
+                # typical bullish setup, initial bullish migration, retest of DO, and the expanding higher
                 # sweep of compression lows
                 # failed downside acceptance
                 #
@@ -3173,89 +3174,64 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                 # - premarket highs and ATR
                 # - IB1 highs
                 # - migration highs
-
                 if (
-                    is_smt
+                    is_retracement_exhausted
+                    and is_bullish_continuation
+                    and is_smt
                     and is_rejection
                     and is_displacement
-                    and liquidity_levels["cr8am_low"]["swept"]
-                    and not newyork_context.structure["compression_state"]["compression_resolved"]
-                    # also if HTF is bearish, final_target = compression_high
-                    # set ping_type = Mini Rocket
-                    # if compression_highs already swept and htf is bullish, then Rocket from Compression_lows
+                    and not is_st_bearish_auction_in_progress
+                    and not rocket_triggered
                 ):
                     reversal_confirmation = True
-                    candidate.ping_type = "Mini Rocket"
+                    candidate.ping_type = "Rocket"
                     candidate.initial_target_price = newyork_context.structure["compression_high"]
-
-                    # if ATR still available:
-                    # expansion can continue higher
-                    # default for bullish structure = ATR 
-                    # candidate.final_target = "ATR"
-                    candidate.final_target = "MINI"
+                    candidate.final_target = "ATR"
+                    candidate.final_target_price = bullish_atr_target_price
+                    newyork_context.execution_state["rocket_triggered"] = True
                 elif (
-                    is_smt
-                    and is_rejection 
+                    is_auction_complete
+                    and next_anticipated_auction_direction != AuctionDirection.BEARISH
+                    and is_smt
+                    and is_rejection
                     and is_displacement
-                    and newyork_context.structure["compression_state"]["compression_resolved"]
-                    and (newyork_context.structure["compression_state"]["second_sweep"] == "low" or is_bullish_continuation)
-
+                    and is_st_bearish_auction_in_progress
+                    and not rocket_triggered
                 ):
                     reversal_confirmation = True
-                    candidate.ping_type = "Mini Rocket" if is_atr_overextended else "Rocket"
-                    candidate.initial_target_price = newyork_context.structure["mitigation_level"]
-                    candidate.final_target = "MINI" if is_atr_overextended else "DO"
-                    if candidate.ping_type == "Rocket":
-                        newyork_context.execution_state["rocket_triggered"] = True
-
+                    candidate.ping_type = "Rocket"
+                    candidate.initial_target_price = newyork_context.structure["compression_high"]
+                    candidate.final_target = "ATR"
+                    candidate.final_target_price = bullish_atr_target_price
+                    newyork_context.execution_state["rocket_triggered"] = True
+                    
             elif look_for_shorts and allow_conflict_shorts:
 
                 # Flush:
                 # sweep of compression highs
                 # rejection from migration equilibrium
+                # continuation setup, high of day formed in london
+                
                 if (
                     is_smt
                     and is_rejection
                     and is_displacement
-                    and liquidity_levels["cr8am_high"]["swept"]
-                    and not newyork_context.structure["compression_state"]["compression_resolved"]
-                    and candidate.ob_level < newyork_context.structure["mitigation_level"]
-                    # also if HTF is bullish, final_target = compression_low, set ping_type = Mini Flush
-                    # if HTF is bearish, if compression_lows already swept and htf is bearish, then Flush from Compression_Highs
-                ):
-                    reversal_confirmation = True
-                    candidate.ping_type = "Mini Flush"
-                    candidate.initial_target_price = newyork_context.structure["compression_low"]
-                    # if upside ATR already exhausted:
-                    # downside move likely terminates
-                    # at compression lows / IB18 lows
-                    #
-                    # otherwise:
-                    # full downside expansion still feasible
-                    candidate.final_target = "MINI"
-                    # candidate.final_target = (
-                    #     "ATR"
-                    #     if not is_atr_filter
-                    #     else "MINI"
-                    # )
-                elif (
-                    is_smt
-                    and is_rejection
-                    and is_displacement
-                    and newyork_context.structure["compression_state"]["compression_resolved"]
-                    and (newyork_context.structure["compression_state"]["second_sweep"] == "high" or is_bearish_continuation)
-                    and candidate.ob_level < newyork_context.structure["mitigation_level"]
+                    and (is_bearish_auction_in_progress or (is_auction_complete and next_anticipated_auction_direction != AuctionDirection.BULLISH))
+                    and not is_st_bullish_auction_in_progress
+                    and not flush_triggered
                 ):
                     reversal_confirmation = True
                     candidate.ping_type = "Flush"
-                    candidate.initial_target_price = (
-                        newyork_context.structure["compression_low"]
-                    )
+                    candidate.initial_target_price = newyork_context.structure["compression_low"]
                     candidate.final_target = "ATR"
                     candidate.final_target_price = bearish_atr_target_price
                     newyork_context.execution_state["flush_triggered"] = True
+
+                    if is_bullish_continuation:
+                        candidate.final_target = "LIQUIDITY"
+                        candidate.final_target_price = None
                 
-        # block completed - V4, flows looks ok check during forward testing
+        # block completed - VX Auction Engine + Retracement Exhaustion
         elif structure_name == "bearish_rebalance_compression":
             print("structure : bearish_rebalance_compression")
             # initial bearish migration occurred
@@ -3273,99 +3249,74 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
             # whether further expansion is feasible
             rocket_triggered = newyork_context.execution_state["rocket_triggered"]
             flush_triggered = newyork_context.execution_state["flush_triggered"]
+            look_for_longs, look_for_shorts = check_mitigation_compression_equilibrium()
             if look_for_shorts and allow_conflict_shorts:
 
                 # Flush:
+                # typical bearish setup, initial bearish migration, retest of DO, and the expanding lower
                 # sweep of compression highs
-                # typical bearish setup, initial bearish migration, retest of DO, and the expansding lower
                 # failed upside acceptance
                 #
                 # can revisit:
-                # - premarket lows
+                # - premarket lows and ATR
                 # - IB1 lows
                 # - migration lows
-
                 if (
-                    is_smt
+                    is_retracement_exhausted
+                    and is_bearish_continuation
+                    and is_smt
                     and is_rejection
                     and is_displacement
-                    and liquidity_levels["cr8am_high"]["swept"]
-                    and not newyork_context.structure["compression_state"]["compression_resolved"]
-                    # also if HTF is bearish, final_target = compression_high
-                    # set ping_type = Mini Rocket
-                    # if compression_highs already swept and htf is bullish, then Rocket from Compression_lows
+                    and not is_st_bullish_auction_in_progress
+                    and not flush_triggered
                 ):
                     reversal_confirmation = True
-                    candidate.ping_type = "Mini Flush"
+                    candidate.ping_type = "Flush"
                     candidate.initial_target_price = newyork_context.structure["compression_low"]
-
-                    # if ATR still available:
-                    # expansion can continue higher
-                    # default for bullish structure = ATR 
-                    # candidate.final_target = "ATR"
-                    candidate.final_target = "MINI"
+                    candidate.final_target = "ATR"
+                    candidate.final_target_price = bearish_atr_target_price
+                    newyork_context.execution_state["flush_triggered"] = True
                 elif (
-                    is_smt
+                    is_auction_complete
+                    and next_anticipated_auction_direction != AuctionDirection.BULLISH
+                    and is_smt
                     and is_rejection
                     and is_displacement
-                    and newyork_context.structure["compression_state"]["compression_resolved"]
-                    and (newyork_context.structure["compression_state"]["second_sweep"] == "high" or is_bearish_continuation)
-
+                    and is_st_bullish_auction_in_progress
+                    and not flush_triggered
                 ):
                     reversal_confirmation = True
-                    candidate.ping_type = "Mini Flush" if is_atr_overextended else "Flush"
-                    candidate.initial_target_price = newyork_context.structure["mitigation_level"]
-                    candidate.final_target = "MINI" if is_atr_overextended else "DO"
-                    if candidate.ping_type == "Flush":
-                        newyork_context.execution_state["flush_triggered"] = True
-
+                    candidate.ping_type = "Flush"
+                    candidate.initial_target_price = newyork_context.structure["compression_low"]
+                    candidate.final_target = "ATR"
+                    candidate.final_target_price = bearish_atr_target_price
+                    newyork_context.execution_state["flush_triggered"] = True
+                    
             elif look_for_longs and allow_conflict_longs:
 
                 # Rocket:
                 # sweep of compression lows
                 # rejection from migration equilibrium
-
+                # continuation setup, low of day formed in london
+                
                 if (
                     is_smt
                     and is_rejection
                     and is_displacement
-                    and liquidity_levels["cr8am_low"]["swept"]
-                    and not newyork_context.structure["compression_state"]["compression_resolved"]
-                    and candidate.ob_level > newyork_context.structure["mitigation_level"]
-                    # also if HTF is bullish, final_target = compression_low, set ping_type = Mini Flush
-                    # if HTF is bearish, if compression_lows already swept and htf is bearish, then Flush from Compression_Highs
-                ):
-                    reversal_confirmation = True
-                    candidate.ping_type = "Mini Rocket"
-                    candidate.initial_target_price = newyork_context.structure["compression_high"]
-                    # if upside ATR already exhausted:
-                    # downside move likely terminates
-                    # at compression lows / IB18 lows
-                    #
-                    # otherwise:
-                    # full downside expansion still feasible
-                    candidate.final_target = "MINI"
-                    # candidate.final_target = (
-                    #     "ATR"
-                    #     if not is_atr_filter
-                    #     else "MINI"
-                    # )
-                elif (
-                    is_smt
-                    and is_rejection
-                    and is_displacement
-                    and newyork_context.structure["compression_state"]["compression_resolved"]
-                    and (newyork_context.structure["compression_state"]["second_sweep"] == "low" or is_bullish_continuation)
-                    and candidate.ob_level > newyork_context.structure["mitigation_level"]
+                    and (is_bullish_auction_in_progress or (is_auction_complete and next_anticipated_auction_direction != AuctionDirection.BEARISH))
+                    and not is_st_bearish_auction_in_progress
+                    and not rocket_triggered
                 ):
                     reversal_confirmation = True
                     candidate.ping_type = "Rocket"
-                    candidate.initial_target_price = (
-                        newyork_context.structure["compression_high"]
-                    )
+                    candidate.initial_target_price = newyork_context.structure["compression_high"]
                     candidate.final_target = "ATR"
                     candidate.final_target_price = bullish_atr_target_price
-                    newyork_context.execution_state["flush_triggered"] = True
+                    newyork_context.execution_state["rocket_triggered"] = True
+
+                    if is_bearish_continuation:
+                        candidate.final_target = "LIQUIDITY"
+                        candidate.final_target_price = None
         
         
         # ====================================
@@ -3376,7 +3327,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
         # optional but not required: displacement, 30m ob is acceptance failure
         # cross asset structure alignment?
         # ping type : Flush (failed continuation after trapped positioning)
-        # block completed - V5 with retracement exhaustion
+        # block completed - VX Auction Engine + Retracement Exhaustion
         elif structure_name == "bullish_reintegration":
             print("structure : bullish reintegration")
             # weakened bullish structure
@@ -3391,8 +3342,11 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
             flush_triggered = newyork_context.execution_state["flush_triggered"]
             # TODO: atr usage above or below open
             if newyork_context.structure["is_strong_compression"]:
+                look_for_longs, look_for_shorts = check_mitigation_compression_equilibrium()
+                # atr is not reached
+                # continuation shorts
+                # retracement complete in bullish_continuation
                 if look_for_shorts and allow_conflict_shorts:
-                
                     # primary setup:
                     # bearish release after compression sweep
                     # Compression reversals are validated more by failed continuation than by immediate displacement
@@ -3402,63 +3356,48 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                         is_smt
                         and is_rejection
                         and is_displacement
-                        and liquidity_levels["cr8am_high"]["swept"]
-                        and not newyork_context.structure["compression_state"]["compression_resolved"]
-                    ):
-                        reversal_confirmation = True
-                        candidate.ping_type = "Mini Flush"
-                        candidate.initial_target_price = newyork_context.structure["compression_low"]
-                        candidate.final_target = "MINI"
-                    elif (
-                        is_smt
-                        and is_rejection
-                        and is_displacement
-                        and newyork_context.structure["compression_state"]["compression_resolved"]
-                        and (newyork_context.structure["compression_state"]["second_sweep"] == "high" or is_bearish_continuation)
-                        and not rocket_triggered
-                    ):
-                        reversal_confirmation = True
-                        candidate.ping_type = "Flush"
-                        candidate.initial_target_price = (
-                            newyork_context.structure["compression_low"]
-                        )
-                        candidate.final_target = "ATR"
-                        candidate.final_target_price = bearish_atr_target_price
-                        newyork_context.execution_state["flush_triggered"] = True
-    
-                elif look_for_longs and allow_conflict_longs:
-    
-                    if (
-                        # is_atr_filter
-                        is_smt
-                        and is_rejection
-                        and is_displacement
-                        and liquidity_levels["cr8am_low"]["swept"]
-                        and not newyork_context.structure["compression_state"]["compression_resolved"]
-                    ):
-                        reversal_confirmation = True
-                        candidate.ping_type = "Rocket" if is_atr_filter else "Mini Rocket"
-                        candidate.initial_target_price = (
-                            newyork_context.structure["compression_high"]
-                        )
-                        candidate.final_target = "ATR" if is_atr_filter else "MINI"
-                        if candidate.ping_type == "Rocket":
-                            candidate.final_target_price = bullish_atr_target_price
-                            newyork_context.execution_state["rocket_triggered"] = True     
-                    elif (
-                        is_smt
-                        and is_rejection
-                        and is_displacement
-                        and newyork_context.structure["compression_state"]["compression_resolved"]
-                        and (newyork_context.structure["compression_state"]["second_sweep"] == "low" or is_bullish_continuation)
+                        and (is_bearish_auction_in_progress or (is_auction_complete and next_anticipated_auction_direction != AuctionDirection.BULLISH))
+                        and not is_st_bullish_auction_in_progress
                         and not flush_triggered
                     ):
                         reversal_confirmation = True
-                        candidate.ping_type = "Rocket" if is_atr_filter else "Mini Rocket"
+                        candidate.ping_type = "Flush"
+                        candidate.initial_target_price = newyork_context.structure["compression_low"]
+                        candidate.final_target = "ATR"
+                        candidate.final_target_price = bearish_atr_target_price
+                        newyork_context.execution_state["flush_triggered"] = True
+                elif look_for_longs and allow_conflict_longs:
+                    # auction complete or retracement complete
+                    if (
+                        is_retracement_exhausted
+                        and is_bullish_continuation
+                        and is_smt
+                        and is_rejection
+                        and is_displacement
+                        and not is_st_bearish_auction_in_progress
+                        and not rocket_triggered
+                    ):
+                        reversal_confirmation = True
+                        candidate.ping_type = "Rocket"
                         candidate.initial_target_price = newyork_context.structure["compression_high"]
-                        candidate.final_target = "ATR" if is_atr_filter else "MINI"
-                        if candidate.ping_type == "Rocket":
-                            newyork_context.execution_state["rocket_triggered"] = True   
+                        candidate.final_target = "ATR"
+                        candidate.final_target_price = bullish_atr_target_price
+                        newyork_context.execution_state["rocket_triggered"] = True
+                    elif (
+                        is_auction_complete
+                        and next_anticipated_auction_direction != AuctionDirection.BEARISH
+                        and is_smt
+                        and is_rejection
+                        and is_displacement
+                        and not is_st_bearish_auction_in_progress
+                    ):
+                        reversal_confirmation = True
+                        candidate.ping_type = "Rocket"
+                        candidate.initial_target_price = newyork_context.structure["compression_high"]
+                        candidate.final_target = "ATR"
+                        candidate.final_target_price = bullish_atr_target_price
+                        newyork_context.execution_state["rocket_triggered"] = True
+
             else:
                 if look_for_shorts and allow_conflict_shorts:
                     # classic protraction when is_bearish_continuation
@@ -3470,7 +3409,8 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                         and is_displacement
                         and (liquidity_levels["cr8am_high"]["swept"] or co_asset["liquidity_levels"]["cr8am_high"]["swept"])
                         and candidate.ob_level < newyork_context.structure["mitigation_level"]
-                        and not flush_triggered
+                        and not is_st_bullish_auction_in_progress
+                        and not flush_triggered  
                     ):
                         reversal_confirmation = True
                         candidate.ping_type = "Flush"
@@ -3484,20 +3424,23 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                         and is_smt
                         and is_rejection
                         and is_displacement
+                        and not is_st_bearish_auction_in_progress
                         and not rocket_triggered
                     ):
                         reversal_confirmation = True
-                        candidate.ping_type = "Mini Rocket" if is_atr_overextended else "Rocket"
-                        
+                        candidate.ping_type = "Rocket"
                         candidate.initial_target_price = newyork_context.structure["compression_high"]
-
                         final_target_text = "DO" if is_bearish_atr_exhausted else "ATR"
-                        candidate.final_target = "MINI" if is_atr_overextended else final_target_text
-                        candidate.final_target_price = market_context.session_open if final_target_text == "DO" else bullish_atr_target_price
+                        if is_atr_overextended:
+                            candidate.initial_target_price = newyork_context.ib_8["low"]
+                            candidate.final_target = "LIQUIDITY"
+                        else:
+                            candidate.final_target = final_target_text
+                            candidate.final_target_price = market_context.session_open if final_target_text == "DO" else bullish_atr_target_price
                         
                         newyork_context.execution_state["rocket_triggered"] = True
                 
-        # block completed - V5 with retracement exhaustion
+        # block completed - VX Auction Engine + Retracement Exhaustion
         elif structure_name == "bearish_reintegration":
             print("structure : bearish reintegration")
             # TODO: separate sections for strong and weak compression
@@ -3513,115 +3456,70 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
             rocket_triggered = newyork_context.execution_state["rocket_triggered"]
             flush_triggered = newyork_context.execution_state["flush_triggered"]
             if newyork_context.structure["is_strong_compression"]:
-                print("bearish reintegration with strong compression")
+                look_for_longs, look_for_shorts = check_mitigation_compression_equilibrium()
+                # atr is not reached
+                # continuation longs
+                # retracement complete in bearish_continuation
                 if look_for_longs and allow_conflict_longs:
-                    # primary setup:
-                    # bullish release after compression sweep
-                    # Compression reversals are validated more by failed continuation than by immediate displacement
-                        # so displacement check or strong body check is optional.
-                        # we are only checking if there is an fvg formed inside the OB
-                    # filter sweeps for compression lows or mitigation level or 
-                    # sweep and ob candles rejecting compression lows, mitigation level
-                    # since this is compression, we need sweep with strong rejection
-                    # sweep candle time will be ping time
-                    # atr filter may be too restrictive
                     if (
-                        # not is_atr_filter
                         is_smt
                         and is_rejection
                         and is_displacement
-                        and liquidity_levels["cr8am_low"]["swept"]
-                        and not newyork_context.structure["compression_state"]["compression_resolved"]
-                    ):
-                        reversal_confirmation = True
-                        candidate.ping_type = "Mini Rocket"
-                        candidate.initial_target_price = newyork_context.structure["compression_high"]
-                        candidate.final_target = "MINI"
-                        
-                    elif (
-                        is_smt
-                        and is_rejection
-                        and is_displacement
-                        and newyork_context.structure["compression_state"]["compression_resolved"]
-                        and (newyork_context.structure["compression_state"]["second_sweep"] == "low" or is_bullish_continuation)
-                        and not flush_triggered
-                    ):
-                        reversal_confirmation = True
-                        candidate.ping_type = "Rocket"
-                        candidate.initial_target_price = (
-                            newyork_context.structure["compression_high"]
-                        )
-                        candidate.final_target = "ATR"
-                        candidate.final_target_price = bullish_atr_target_price
-                        newyork_context.execution_state["rocket_triggered"] = True
-    
-    
-                elif look_for_shorts and allow_conflict_shorts:
-    
-                    # allow shorts only after:
-                    # failed bullish compression
-                    # upside ATR exhaustion
-                    # failed continuation
-                    
-                    if (
-                        # is_atr_filter
-                        is_smt
-                        and is_rejection
-                        and is_displacement
-                        and liquidity_levels["cr8am_high"]["swept"]
-                        and not newyork_context.structure["compression_state"]["compression_resolved"]
-                    ):
-                        reversal_confirmation = True
-                        candidate.ping_type = "Flush" if is_atr_filter else "Mini Flush"
-                        candidate.initial_target_price = (
-                            newyork_context.structure["compression_low"]
-                        )
-                        candidate.final_target = "ATR" if is_atr_filter else "MINI"
-
-                        if candidate.ping_type == "Flush":
-                            candidate.final_target_price = bearish_atr_target_price
-                            newyork_context.execution_state["flush_triggered"] = True
-
-                        
-                    elif (
-                        is_smt
-                        and is_rejection
-                        and is_displacement
-                        and newyork_context.structure["compression_state"]["compression_resolved"]
-                        and (newyork_context.structure["compression_state"]["second_sweep"] == "high" or is_bearish_continuation)
+                        and (is_bullish_auction_in_progress or (is_auction_complete and next_anticipated_auction_direction != AuctionDirection.BEARISH))
+                        and not is_st_bearish_auction_in_progress
                         and not rocket_triggered
                     ):
                         reversal_confirmation = True
-                        candidate.ping_type = "Mini Flush" if not is_atr_filter else "Flush"
-                        candidate.initial_target_price = newyork_context.structure["compression_low"]
-                        candidate.final_target = "MINI" if not is_atr_filter else "ATR"
-
-                        if candidate.ping_type == "Flush":
-                            candidate.final_target_price = bearish_atr_target_price
-                            newyork_context.execution_state["flush_triggered"] = True   
-            else:
-                print("bearish reintegration with migration")
-                # for bullish structures, Dont trigger Rocket after Flush triggered from is_atr_filter
-                print("allow conflict longs: ", allow_conflict_longs)
-                if look_for_longs and allow_conflict_longs:
-                    # atr not exhausted
-                    # classic protraction: london low, ny continuation - ATR used below open is low. 
-                    # expect long expansion from mitigation level or after sweep of compression low
-                    # here atr could be close to exhaustion when reinterating, can retrace and push up higher
-                    # dont use atr filter, user atr for targets
-                    print("is_bullish_continuation: ", is_bullish_continuation)
-                    print("is_smt: ", is_smt)
-                    print("is_rejection: ", is_rejection)
-                    print("swept: ", liquidity_levels["cr8am_low"]["swept"])
-                    print("ob level: ", candidate.ob_level > newyork_context.structure["mitigation_level"])
+                        candidate.ping_type = "Rocket"
+                        candidate.initial_target_price = newyork_context.structure["compression_high"]
+                        candidate.final_target = "ATR"
+                        candidate.final_target_price = bullish_atr_target_price
+                        newyork_context.execution_state["rocket_triggered"] = True
+                elif look_for_shorts and allow_conflict_shorts:
+                    # auction complete or retracement complete
                     if (
+                        is_retracement_exhausted
+                        and is_bearish_continuation
+                        and is_smt
+                        and is_rejection
+                        and is_displacement
+                        and not is_st_bullish_auction_in_progress
+                        and not flush_triggered
+                    ):
+                        reversal_confirmation = True
+                        candidate.ping_type = "Flush"
+                        candidate.initial_target_price = newyork_context.structure["compression_low"]
+                        candidate.final_target = "ATR"
+                        candidate.final_target_price = bearish_atr_target_price
+                        newyork_context.execution_state["flush_triggered"] = True
+                    elif (
+                        is_auction_complete
+                        and next_anticipated_auction_direction != AuctionDirection.BULLISH
+                        and is_smt
+                        and is_rejection
+                        and is_displacement
+                        and not is_st_bullish_auction_in_progress
+                    ):
+                        reversal_confirmation = True
+                        candidate.ping_type = "Flush"
+                        candidate.initial_target_price = newyork_context.structure["compression_low"]
+                        candidate.final_target = "ATR"
+                        candidate.final_target_price = bearish_atr_target_price
+                        newyork_context.execution_state["flush_triggered"] = True
+                            
+            else:
+                if look_for_longs and allow_conflict_longs:
+                    # classic protraction when is_bullish_continuation
+                    
+                    if(
                         (is_bullish_continuation or htf_weekly_bias_enum == WeeklyBiasEnums.NEUTRAL)
                         and is_smt
                         and is_rejection
                         and is_displacement
-                        and liquidity_levels["cr8am_low"]["swept"]
+                        and (liquidity_levels["cr8am_low"]["swept"] or co_asset["liquidity_levels"]["cr8am_low"]["swept"])
                         and candidate.ob_level > newyork_context.structure["mitigation_level"]
-                        and not rocket_triggered
+                        and not is_st_bearish_auction_in_progress
+                        and not rocket_triggered   
                     ):
                         reversal_confirmation = True
                         candidate.ping_type = "Rocket"
@@ -3629,40 +3527,32 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                         candidate.final_target = "ATR"
                         candidate.final_target_price = bullish_atr_target_price
                         newyork_context.execution_state["rocket_triggered"] = True
-
-                # for shorts we want to use atr_filter, because the bullish move into reintegration should exhaust
-                # for ideal flush
                 elif look_for_shorts and allow_conflict_shorts:
                     if (
                         is_atr_filter
-                        # is_bearish_continuation
-                        # and is_retracement_exhausted
                         and is_smt
                         and is_rejection
                         and is_displacement
+                        and not is_st_bullish_auction_in_progress
                         and not flush_triggered
                     ):
                         reversal_confirmation = True
-                        candidate.ping_type = "Mini Flush" if is_atr_overextended else "Flush"
-                        # tp1 other end of compression range
+                        candidate.ping_type = "Flush"
                         candidate.initial_target_price = newyork_context.structure["compression_low"]
-
-                        final_target_text = "DO" if is_bullish_atr_exhausted else "ATR"
-                        candidate.final_target = "MINI" if is_atr_overextended else final_target_text
-                        candidate.final_target_price = market_context.session_open if final_target_text == "DO" else bearish_atr_target_price
+                        final_target_text = "DO" if is_bearish_atr_exhausted else "ATR"
+                        if is_atr_overextended:
+                            candidate.initial_target_price = newyork_context.ib_8["high"]
+                            candidate.final_target = "LIQUIDITY"
+                        else:
+                            candidate.final_target = final_target_text
+                            candidate.final_target_price = market_context.session_open if final_target_text == "DO" else bearish_atr_target_price
+                        
                         newyork_context.execution_state["flush_triggered"] = True
-
-                # # bearish reintegration reversed to ib1 ce or low
-                # # at this point dont allow 30m OB as it is still in expansion
-                # print("candidate.sweep level: ", candidate.sweep_level)
-                # if look_for_longs and candidate.ob_level < market_context.session_open:
-                #     print("at this point dont allow 30m OB as it is still in expansion")
-                #     reversal_confirmation = False
             
         # ====================================
         # value flip confirmations
         # ==================================== 
-        # block completed - V1 Auction Engine
+        # block completed - VX Auction Engine + Retracement Exhaustion
         elif structure_name == "bullish_value_flip":
             print("structure : bullish value flip")
             # strong bearish repricing structure
@@ -3686,7 +3576,8 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     is_smt
                     and is_rejection
                     and is_displacement
-                    and not rocket_triggered
+                    and not flush_triggered
+                    and next_anticipated_auction_direction != AuctionDirection.BULLISH
                     and not is_st_bullish_auction_in_progress
                 ):
                     reversal_confirmation = True
@@ -3709,19 +3600,24 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     and is_smt
                     and is_rejection
                     and is_displacement
+                    and next_anticipated_auction_direction != AuctionDirection.BEARISH
+                    and not is_st_bearish_auction_in_progress
+                    and not rocket_triggered
                 ):
-
                     reversal_confirmation = True
-                    candidate.ping_type = "Mini Rocket" if is_atr_overextended else "Rocket"
+                    candidate.ping_type = "Rocket"
                     # reversal objective back into failed migration equilibrium
                     candidate.initial_target_price = (
                         newyork_context.structure["mitigation_level"]
                     )
-                    final_target_text = "ATR" if not is_bearish_atr_exhausted else "DO"
                     # if bearish atr exhausted final target = "DO" else "ATR"
-                    
-                    candidate.final_target = "MINI" if is_atr_overextended else final_target_text
-                    candidate.final_target_price = market_context.session_open if final_target_text == "DO" else bullish_atr_target_price
+                    final_target_text = "DO" if not is_bullish_atr_exhausted else "ATR"
+                    if is_atr_overextended:
+                        candidate.initial_target_price = newyork_context.ib_8["low"]
+                        candidate.final_target = "LIQUIDITY"
+                    else:
+                        candidate.final_target = final_target_text
+                        candidate.final_target_price = market_context.session_open if final_target_text == "DO" else bullish_atr_target_price
                     newyork_context.execution_state["rocket_triggered"] = True
 
             # after successful bullish reversal reclaim above open,
@@ -3734,7 +3630,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
             #     print("not allowing fresh shorts as bearish move completed and in bullish expansion")
             #     reversal_confirmation = False
 
-        # block completed - V1 Auction Engine
+        # block completed - VX Auction Engine + Retracement Exhaustion
         elif structure_name == "bearish_value_flip":
             print("structure : bearish value flip")
             # strongest bullish failure structure
@@ -3753,7 +3649,9 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     is_smt
                     and is_rejection
                     and is_displacement
-                    and not flush_triggered
+                    and not rocket_triggered
+                    and next_anticipated_auction_direction != AuctionDirection.BEARISH
+                    and not is_st_bearish_auction_in_progress
                 ):
                     reversal_confirmation = True
                     candidate.ping_type = "Rocket"
@@ -3773,15 +3671,22 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     and is_smt
                     and is_rejection
                     and is_displacement
+                    and next_anticipated_auction_direction != AuctionDirection.BULLISH
+                    and not is_st_bullish_auction_in_progress
+                    and not flush_triggered
                 ):
                     reversal_confirmation = True
-                    candidate.ping_type = "Mini Flush" if is_atr_overextended else "Flush"
+                    candidate.ping_type = "Flush"
                     # reversal objective back into failed migration equilibrium
                     candidate.initial_target_price = newyork_context.structure["mitigation_level"]
                     # candidate.final_target = "DO"
                     final_target_text = "DO" if not is_bullish_atr_exhausted else "ATR"
-                    candidate.final_target = "MINI" if is_atr_overextended else final_target_text
-                    candidate.final_target_price = market_context.session_open if final_target_text == "DO" else bearish_atr_target_price
+                    if is_atr_overextended:
+                        candidate.initial_target_price = newyork_context.ib_8["low"]
+                        candidate.final_target = "LIQUIDITY"
+                    else:
+                        candidate.final_target = final_target_text
+                        candidate.final_target_price = market_context.session_open if final_target_text == "DO" else bearish_atr_target_price
                     newyork_context.execution_state["flush_triggered"] = True
 
             # after successful bearish reversal reclaim below open,
@@ -4530,10 +4435,11 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
         # Set 3 Decompression Structures
         # ====================================
         
-        # block completed - V4, did not find a reson to incorporate weekly bias
+        # block completed - VX Auction Engine + Retracement Exhaustion
         elif structure_name == "bullish_early_decompression":
             print("structure : bullish early decompression")
-            # market phase is in decompresion, expansion phase
+            # similar to bullish_early_compression
+            # market phase is in expansion phase after decompression in early london
             # core pings:
                 # long from mitigation level to ATR
                 # short at atr exhaustion to DO
@@ -4543,16 +4449,16 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
             if look_for_longs and allow_conflict_longs:
                 # primary continuation setup
                 # expect mitigation into latest migration gap
-                # staircase gap bullish is already migrated and atr could be close to atr exhaustion
-                
                 if (
+                    # not is_atr_filter
                     is_smt
                     and is_rejection
                     and is_displacement
+                    and (is_bullish_auction_in_progress or next_anticipated_auction_direction != AuctionDirection.BEARISH)
+                    # and candidate.ob_level >
+                    #     newyork_context.structure["mitigation_level"] and candidate.ob_level < newyork_context.structure["range_high"]
                     and not rocket_triggered
-                    and not flush_triggered
-                    and candidate.ob_level >
-                        newyork_context.structure["mitigation_level"] and candidate.ob_level < newyork_context.structure["range_high"]
+                    and not is_st_bearish_auction_in_progress
                 ):
                     reversal_confirmation = True
                     candidate.ping_type = "Rocket"
@@ -4562,11 +4468,10 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     candidate.final_target_price = bullish_atr_target_price
                     newyork_context.execution_state["rocket_triggered"] = True
 
-
             elif look_for_shorts and allow_conflict_shorts:
 
                 # only allow shorts after:
-                # upside ATR exhaustion
+                # upside ATR exhaustion or retraacement exhaustion or auction complete
                 # SMT divergence
                 # failed bullish migration = atr exhaustion + 30m OB
                 # we dont need OB level to be below mitigation level -  too late
@@ -4576,23 +4481,56 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     and is_smt
                     and is_rejection
                     and is_displacement
-
+                    and next_anticipated_auction_direction != AuctionDirection.BULLISH
+                    and not is_st_bullish_auction_in_progress
+                    and not flush_triggered
                 ):
                     reversal_confirmation = True
-                    candidate.ping_type = "Mini Flush" if is_atr_overextended else "Flush"
-                    # retracement/reversal target = gap between ib18 and ib1
-                    candidate.initial_target_price = (newyork_context.ib_1["low"] + newyork_context.ib_18["high"]) / 2
-                    # candidate.final_target = "DO"
-                    final_target_text = "ATR" if not is_bullish_atr_exhausted else "DO"
-                    candidate.final_target = "MINI" if is_atr_overextended else final_target_text
-                    candidate.final_target_price = market_context.session_open if final_target_text == "DO" else bearish_atr_target_price
-
-                    if candidate.ping_type == "Flush":
-                        newyork_context.execution_state["flush_triggered"] = True
+                    candidate.ping_type = "Flush"
+                    candidate.initial_target_price = newyork_context.ib_8["low"]
+                    candidate.final_target = "DO"
+                    candidate.final_target_price = market_context.session_open
+                    if is_atr_overextended:
+                        candidate.initial_target_price = newyork_context.ib_8["high"]
+                        candidate.final_target = "MINI"
+                        candidate.final_target_price = None
+                    newyork_context.execution_state["flush_triggered"] = True
+                elif (
+                    is_retracement_exhausted
+                    and is_bearish_continuation
+                    and is_smt
+                    and is_rejection
+                    and is_displacement
+                    and not is_st_bullish_auction_in_progress
+                    and not flush_triggered
+                ):
+                    reversal_confirmation = True
+                    candidate.ping_type = "Flush"
+                    candidate.initial_target_price = newyork_context.structure["compression_ce"]
+                    candidate.final_target = "ATR"
+                    candidate.final_target_price = bearish_atr_target_price
+                    newyork_context.execution_state["flush_triggered"] = True
+                elif (
+                    is_auction_complete
+                    and next_anticipated_auction_direction != AuctionDirection.BULLISH
+                    and is_smt
+                    and is_rejection
+                    and is_displacement
+                    and not is_st_bullish_auction_in_progress
+                    and not flush_triggered
+                ):
+                    reversal_confirmation = True
+                    candidate.ping_type = "Flush"
+                    candidate.initial_target_price = newyork_context.structure["compression_ce"]
+                    candidate.final_target = "ATR"
+                    candidate.final_target_price = bearish_atr_target_price
+                    newyork_context.execution_state["flush_triggered"] = True
+            
         
-        # block completed - V4, did not find a reson to incorporate weekly bias
+        # block completed - VX Auction Engine + Retracement Exhaustion
         elif structure_name == "bearish_early_decompression":
             print("structure : bearish early decompression")
+            # similar to bearish_early_compression
             # market phase is in decompresion, expansion phase
             # core pings:
                 # short from mitigation level to ATR
@@ -4600,22 +4538,17 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
             # flow is same as staircase_gap_bearish
             rocket_triggered = newyork_context.execution_state["rocket_triggered"]
             flush_triggered = newyork_context.execution_state["flush_triggered"]
-            print("look_for_shorts: ", look_for_shorts)
-            print("allow_conflict__shorts: ", allow_conflict_shorts)
-            print("look_for_longs: ", look_for_longs)
-            print("allow_conflict__longs: ", allow_conflict_longs)
             if look_for_shorts and allow_conflict_shorts:
                 # primary continuation setup
                 # expect mitigation into latest migration gap
-                # TODO: sweep validation of 8am OB and MITL and Migration level
                 if (
+                    # not is_atr_filter
                     is_smt
                     and is_rejection
                     and is_displacement
-                    and candidate.ob_level <
-                        newyork_context.structure["mitigation_level"] and candidate.ob_level > newyork_context.structure["range_low"]
+                    and (is_bearish_auction_in_progress or next_anticipated_auction_direction != AuctionDirection.BULLISH)
                     and not flush_triggered
-                    and not rocket_triggered
+                    and not is_st_bullish_auction_in_progress
                 ):
                     reversal_confirmation = True
                     candidate.ping_type = "Flush"
@@ -4628,25 +4561,61 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
             elif look_for_longs and allow_conflict_longs:
 
                 # only allow longs after:
-                # downside ATR exhaustion
+                # upside ATR exhaustion or retraacement exhaustion or auction complete
                 # SMT divergence
-
+                # failed bearish migration = atr exhaustion + 30m OB
+                
                 if (
                     is_atr_filter
                     and is_smt
                     and is_rejection
                     and is_displacement
+                    and next_anticipated_auction_direction != AuctionDirection.BEARISH
+                    and not is_st_bearish_auction_in_progress
+                    and not rocket_triggered
                 ):
                     reversal_confirmation = True
-                    candidate.ping_type = "Mini Rocket" if is_atr_overextended else "Rocket" 
-                    # retracement/reversal target = gap between ib18 and ib1
-                    candidate.initial_target_price = (newyork_context.ib_1["high"] + newyork_context.ib_18["low"]) / 2
-
-                    final_target_text = "ATR" if not is_bearish_atr_exhausted else "DO"
-                    candidate.final_target = "MINI" if is_atr_overextended else final_target_text
-                    candidate.final_target_price = market_context.session_open if final_target_text == "DO" else bullish_atr_target_price
-                    if candidate.ping_type == "Rocket":
-                        newyork_context.execution_state["rocket_triggered"] = True
+                    candidate.ping_type = "Rocket"
+                    
+                    candidate.initial_target_price = newyork_context.ib_8["high"]
+                    candidate.final_target = "DO"
+                    candidate.final_target_price = market_context.session_open
+                    if is_atr_overextended:
+                        candidate.initial_target_price = newyork_context.ib_8["low"]
+                        candidate.final_target = "MINI"
+                        candidate.final_target_price = None
+                    newyork_context.execution_state["rocket_triggered"] = True
+                elif (
+                    is_retracement_exhausted
+                    and is_bullish_continuation
+                    and is_smt
+                    and is_rejection
+                    and is_displacement
+                    and not is_st_bearish_auction_in_progress
+                    and not rocket_triggered
+                ):
+                    reversal_confirmation = True
+                    candidate.ping_type = "Rocket"
+                    candidate.initial_target_price = newyork_context.structure["compression_ce"]
+                    candidate.final_target = "ATR"
+                    candidate.final_target_price = bullish_atr_target_price
+                    newyork_context.execution_state["rocket_triggered"] = True
+                elif (
+                    is_auction_complete
+                    and next_anticipated_auction_direction != AuctionDirection.BEARISH
+                    and is_smt
+                    and is_rejection
+                    and is_displacement
+                    and not is_st_bearish_auction_in_progress
+                    and not rocket_triggered
+                ):
+                    reversal_confirmation = True
+                    candidate.ping_type = "Rocket"
+                    candidate.initial_target_price = newyork_context.structure["compression_ce"]
+                    candidate.final_target = "ATR"
+                    candidate.final_target_price = bullish_atr_target_price
+                    newyork_context.execution_state["rocket_triggered"] = True
+            
                     
         elif structure_name == "mixed_early_decompression":
             print("structure : mixed early decompression")
@@ -4656,8 +4625,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
         # ====================================
         # COMPRESSION STRUCTURES
         # ====================================
-        # block completed - V3
-        # block completed - V4, did not find a reson to incorporate weekly bias
+        # block completed - VX Auction Engine + Retracement Exhaustion
         elif structure_name == "bullish_early_compression":
             print("structure : bullish early compression")
             # market phase is in compresion follwed by expansion phase
@@ -4675,9 +4643,11 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     is_smt
                     and is_rejection
                     and is_displacement
-                    and candidate.ob_level >
-                        newyork_context.structure["mitigation_level"] and candidate.ob_level < newyork_context.structure["range_high"]
+                    and (is_bullish_auction_in_progress or next_anticipated_auction_direction != AuctionDirection.BEARISH)
+                    # and candidate.ob_level >
+                    #     newyork_context.structure["mitigation_level"] and candidate.ob_level < newyork_context.structure["range_high"]
                     and not rocket_triggered
+                    and not is_st_bearish_auction_in_progress
                 ):
                     reversal_confirmation = True
                     candidate.ping_type = "Rocket"
@@ -4690,7 +4660,7 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
             elif look_for_shorts and allow_conflict_shorts:
 
                 # only allow shorts after:
-                # upside ATR exhaustion
+                # upside ATR exhaustion or retraacement exhaustion or auction complete
                 # SMT divergence
                 # failed bullish migration = atr exhaustion + 30m OB
                 # we dont need OB level to be below mitigation level -  too late
@@ -4700,20 +4670,53 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
                     and is_smt
                     and is_rejection
                     and is_displacement
+                    and next_anticipated_auction_direction != AuctionDirection.BULLISH
+                    and not is_st_bullish_auction_in_progress
                     and not flush_triggered
                 ):
                     reversal_confirmation = True
-                    candidate.ping_type = "Mini Flush" if is_atr_overextended else "Flush"
-                    # retracement/reversal target = gap between ib18 and ib1
+                    candidate.ping_type = "Flush"
+                    
                     candidate.initial_target_price = newyork_context.ib_8["low"]
-                    # candidate.final_target = "DO"
-                    candidate.final_target = "MINI" if is_atr_overextended else "DO"
+                    candidate.final_target = "DO"
                     candidate.final_target_price = market_context.session_open
-                    # set flush_triggered for both mini and flush as we are not expecting both
-                    if candidate.ping_type == "Flush" or candidate.ping_type == "Mini Flush":
-                        newyork_context.execution_state["flush_triggered"] = True
-        # block completed - V3
-        # block completed - V4, did not find a reson to incorporate weekly bias
+                    if is_atr_overextended:
+                        candidate.initial_target_price = newyork_context.ib_8["high"]
+                        candidate.final_target = "MINI"
+                        candidate.final_target_price = None
+                    newyork_context.execution_state["flush_triggered"] = True
+                elif (
+                    is_retracement_exhausted
+                    and is_bearish_continuation
+                    and is_smt
+                    and is_rejection
+                    and is_displacement
+                    and not is_st_bullish_auction_in_progress
+                    and not flush_triggered
+                ):
+                    reversal_confirmation = True
+                    candidate.ping_type = "Flush"
+                    candidate.initial_target_price = newyork_context.structure["compression_ce"]
+                    candidate.final_target = "ATR"
+                    candidate.final_target_price = bearish_atr_target_price
+                    newyork_context.execution_state["flush_triggered"] = True
+                elif (
+                    is_auction_complete
+                    and next_anticipated_auction_direction != AuctionDirection.BULLISH
+                    and is_smt
+                    and is_rejection
+                    and is_displacement
+                    and not is_st_bullish_auction_in_progress
+                    and not flush_triggered
+                ):
+                    reversal_confirmation = True
+                    candidate.ping_type = "Flush"
+                    candidate.initial_target_price = newyork_context.structure["compression_ce"]
+                    candidate.final_target = "ATR"
+                    candidate.final_target_price = bearish_atr_target_price
+                    newyork_context.execution_state["flush_triggered"] = True
+        
+        # block completed - VX Auction Engine + Retracement Exhaustion
         elif structure_name == "bearish_early_compression":
             print("structure : bearish early compression")
             # market phase is in compresion, expansion phase
@@ -4723,20 +4726,17 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
             # flow is same as staircase_gap_bearish
             rocket_triggered = newyork_context.execution_state["rocket_triggered"]
             flush_triggered = newyork_context.execution_state["flush_triggered"]
-            print("look_for_shorts: ", look_for_shorts)
-            print("allow_conflict__shorts: ", allow_conflict_shorts)
-            print("look_for_longs: ", look_for_longs)
-            print("allow_conflict__longs: ", allow_conflict_longs)
             if look_for_shorts and allow_conflict_shorts:
                 # primary continuation setup
                 # expect mitigation into latest migration gap
                 if (
+                    # not is_atr_filter
                     is_smt
                     and is_rejection
                     and is_displacement
-                    and candidate.ob_level <
-                        newyork_context.structure["mitigation_level"] and candidate.ob_level > newyork_context.structure["range_low"]
+                    and (is_bearish_auction_in_progress or next_anticipated_auction_direction != AuctionDirection.BULLISH)
                     and not flush_triggered
+                    and not is_st_bullish_auction_in_progress
                 ):
                     reversal_confirmation = True
                     candidate.ping_type = "Flush"
@@ -4749,29 +4749,60 @@ def check_for_reversal_setup_confirmation(current_window, smt_context, weekly_co
             elif look_for_longs and allow_conflict_longs:
 
                 # only allow longs after:
-                # downside ATR exhaustion
+                # upside ATR exhaustion or retraacement exhaustion or auction complete
                 # SMT divergence
-
+                # failed bearish migration = atr exhaustion + 30m OB
+                
                 if (
                     is_atr_filter
                     and is_smt
                     and is_rejection
                     and is_displacement
+                    and next_anticipated_auction_direction != AuctionDirection.BEARISH
+                    and not is_st_bearish_auction_in_progress
                     and not rocket_triggered
                 ):
                     reversal_confirmation = True
-                    candidate.ping_type = "Mini Rocket" if is_atr_overextended else "Rocket" 
-                    # retracement/reversal target = gap between ib18 and ib1
+                    candidate.ping_type = "Rocket"
+                    
                     candidate.initial_target_price = newyork_context.ib_8["high"]
-                    candidate.final_target = "MINI" if is_atr_overextended else "DO"
+                    candidate.final_target = "DO"
                     candidate.final_target_price = market_context.session_open
-                    if candidate.ping_type == "Rocket" or candidate.ping_type == "Mini Rocket":
-                        newyork_context.execution_state["rocket_triggered"] = True
-                    print("ping_type: ", candidate.ping_type)
-                    print("is_atr_overextended: ", is_atr_overextended)
-                    print("final_target: ", candidate.final_target)
-                    print("initial_price: ", candidate.initial_target_price)
-                    print("final_price: ", candidate.final_target_price)
+                    if is_atr_overextended:
+                        candidate.initial_target_price = newyork_context.ib_8["low"]
+                        candidate.final_target = "MINI"
+                        candidate.final_target_price = None
+                    newyork_context.execution_state["rocket_triggered"] = True
+                elif (
+                    is_retracement_exhausted
+                    and is_bullish_continuation
+                    and is_smt
+                    and is_rejection
+                    and is_displacement
+                    and not is_st_bearish_auction_in_progress
+                    and not rocket_triggered
+                ):
+                    reversal_confirmation = True
+                    candidate.ping_type = "Rocket"
+                    candidate.initial_target_price = newyork_context.structure["compression_ce"]
+                    candidate.final_target = "ATR"
+                    candidate.final_target_price = bullish_atr_target_price
+                    newyork_context.execution_state["rocket_triggered"] = True
+                elif (
+                    is_auction_complete
+                    and next_anticipated_auction_direction != AuctionDirection.BEARISH
+                    and is_smt
+                    and is_rejection
+                    and is_displacement
+                    and not is_st_bearish_auction_in_progress
+                    and not rocket_triggered
+                ):
+                    reversal_confirmation = True
+                    candidate.ping_type = "Rocket"
+                    candidate.initial_target_price = newyork_context.structure["compression_ce"]
+                    candidate.final_target = "ATR"
+                    candidate.final_target_price = bullish_atr_target_price
+                    newyork_context.execution_state["rocket_triggered"] = True
         elif structure_name == "dual_inside_compression":
             print("structure : dual side compression")
         elif structure_name == "centered_compression":
